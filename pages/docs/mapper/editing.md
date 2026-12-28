@@ -19,6 +19,7 @@ The **Draw** toolbar has three tools, then undo, redo and delete.
 
 * Click a room, link or label to select it. Hold ++shift++ to add to the selection.
 * Drag on empty space to draw a selection box. If **Drag to Select Rooms** is off (View menu), dragging on empty space scrolls the map instead.
+* ++shift++-drag always draws a selection box, wherever you start, even on a room and with Edit map off. It adds to the selection. ++shift++-click adds or removes one room.
 * Double-click a room to open its [Room Properties](room-properties.md). Double-click a label to edit its text.
 * ++delete++ deletes the selection.
 * Use the wheel, pinch or trackpad to zoom (or ++plus++ and ++minus++), the arrow keys to scroll, ++page-up++ and ++page-down++ to change level, and ++home++ to centre on the current room. ++esc++ clears the selection. Dragging empty space pans the map when Edit map is off, or when **Drag to Select Rooms** is off.

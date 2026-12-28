@@ -20,6 +20,8 @@ This is a fork of [peter-dolkens/azMUD](https://github.com/peter-dolkens/azMUD).
 - **Mapper**
   - The zone list shows sub-zones under their parent. Zone › Move Zone… changes a zone's parent, and New Zone asks for one.
   - The box of a link to another zone can be dragged further out, with its label.
+  - Shift-drag draws a selection box anywhere on the map, and Shift-click adds or removes a room. In edit mode the selected
+    rooms can be deleted, or moved to another level or zone, together.
   - Up, down, loop and "other" links can be selected, edited and deleted by clicking their arrows and circles.
   - A classic zMUD map style, in Map Preferences.
   - Find Location on MUD also uses the room's exits, the directions its text names and the rooms walked through before.
