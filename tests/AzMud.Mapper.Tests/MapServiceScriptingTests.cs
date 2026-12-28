@@ -258,6 +258,31 @@ public sealed class MapServiceScriptingTests
     }
 
     [Fact]
+    public void Move_ByDirection_UsesTheOnlyExitWithACommandThatWay()
+    {
+        var db = _map.Database;
+        var zone = db.Zones.First().Id;
+        var lane = _map.Editor.AddRoom(zone, 90000, 90000, 0, "Lane");
+        var city = _map.Editor.AddRoom(zone, 89760, 90000, 0, "Inside the gate");
+        var ditch = _map.Editor.AddRoom(zone, 89760, 90240, 0, "Ditch");
+        var (gate, _) = _map.Editor.LinkRooms(lane.Id, MapDir.West, city.Id, MapDir.East, true);
+        gate.Command = "knock";
+
+        _map.SetCurrentRoom(lane.Id);
+        Assert.False(Svc.MoveCurrentRoom("north"));
+        Assert.True(Svc.MoveCurrentRoom("west")); // followed someone through the gate
+        Assert.Equal(city.Id, _map.CurrentRoomId);
+
+        // With another such link that way there is no telling which one it was.
+        var (climb, _) = _map.Editor.LinkRooms(lane.Id, MapDir.West, ditch.Id, MapDir.None, false);
+        climb.Command = "climb wall";
+        _map.SetCurrentRoom(lane.Id);
+        Assert.False(Svc.MoveCurrentRoom("west"));
+        Assert.True(Svc.MoveCurrentRoom("climb wall"));
+        Assert.Equal(ditch.Id, _map.CurrentRoomId);
+    }
+
+    [Fact]
     public void Queue_requeue_and_move()
     {
         _map.SetCurrentRoom(1);

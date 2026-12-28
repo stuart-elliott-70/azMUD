@@ -429,10 +429,23 @@ public sealed class RoomTracker
         var from = _currentRoomId;
         if (from < 0) return false;
         var exit = FindMoveExit(from, direction);
-        if (exit is null || exit.IsStub) return false;
+        if (exit is null || exit.IsStub) exit = OnlyCommandExit(from, direction);
+        if (exit is null) return false;
         if (clearQueue) ClearQueue();
         ChangeRoom(exit.ToId, RoomChangeReason.Moved, exit);
         return true;
+    }
+
+    /// <summary>
+    /// The link drawn in <paramref name="direction"/> that has a command of its own (<c>knock</c> on a gate to the west),
+    /// when it is the only one that way. Nothing is sent by <c>#MOVE</c>: it follows a step already made, for example
+    /// behind another player, and that was through this link whatever its command is.
+    /// </summary>
+    private MapExit? OnlyCommandExit(int roomId, string direction)
+    {
+        if (!Directions.TryGetDirection(direction.Trim(), out var dir) && !MapDirs.TryParse(direction.Trim(), out dir) || !dir.IsStandard()) return null;
+        var exits = Database.ExitsFrom(roomId).Where(e => e.Direction == dir && !e.IsStub).Take(2).ToList();
+        return exits.Count == 1 ? exits[0] : null;
     }
 
     /// <summary>The exit a movement command follows from a room: an exit command first, then a direction (stubs included).</summary>
