@@ -523,8 +523,8 @@ closes (`PrepareForShutdown`, else `Dispose`) the open tabs and the active one a
 (`AppPreferences.OpenSessions`, `ActiveSession`); with azMUD's `RestoreSessions` (User Interface › Window options, off by default: cMUD
 shows the sessions list) the next start opens them again, connected ones connected and the others offline. The main
 window's position and size (cMUD's `WindowLeft`, `WindowTop`, `WindowWidth`, `WindowHeight`, and the maximised state) are
-saved as it closes and applied before it opens (`Views/WindowPlacement`, `RestoreWindow`, on by default); a position no
-screen shows any more is not used.
+saved as it closes; with `RestoreWindow` (on by default, `Views/WindowPlacement`) it opens maximised on the primary
+monitor, and the saved size is the one it has when it is restored.
 
 **Activity on the tabs** (`SessionViewModel.Activity.cs`; cMUD's tab icons) — the dot is brighter and the caption bold
 while the MUD has sent text you have not seen (the tab was not shown, or azMUD was not in front: `AppActivation`; local

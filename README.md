@@ -4,12 +4,38 @@ A cross-platform successor to the zMUD and cMUD MUD clients. It runs on macOS fi
 possibly iPad later. The aim is that cMUD users can bring their existing packages, scripts and maps over unchanged:
 
 - **Scripts** – the cMUD scripting language (cScript/zScript) and Lua, including cMUD's `zs` Lua API.
-- **Maps** – cMUD `.dbm` map databases open directly and save back in cMUD's own schema.
+- **Maps** – cMUD `.dbm` map databases open directly and save back in cMUD's own schema. zMUD `.mdb` maps are converted
+  to `.dbm` on import; the original is not changed.
 - **Settings** – cMUD `.pkg` packages, XML and text exports, and session folders import without loss and go back to
   cMUD with File › Export Settings (`.pkg` or cMUD XML; an unchanged package is written back row for row).
 - **Protocols** – telnet with MCCP v1/v2, GMCP, MSDP, MSSP, MXP, MSP, NAWS, TTYPE/MTTS, CHARSET, EOR/GA and TLS.
 
-Built with C# / .NET 10 and Avalonia 12.
+Built with C# / .NET 10, Avalonia 12 and Claude Opus 5.6.
+
+## What this fork adds
+
+This is a fork of [peter-dolkens/azMUD](https://github.com/peter-dolkens/azMUD). The `main` branch is the original; the
+`improvements` branch adds:
+
+- **Mapper**
+  - The zone list shows sub-zones under their parent. Zone › Move Zone… changes a zone's parent, and New Zone asks for one.
+  - The box of a link to another zone can be dragged further out, with its label.
+  - Up, down, loop and "other" links can be selected, edited and deleted by clicking their arrows and circles.
+  - A classic zMUD map style, in Map Preferences.
+  - Find Location on MUD also uses the room's exits, the directions its text names and the rooms walked through before.
+  - Look (Reload Room Info) leaves out lines that came before the room, and removes unexplored exits the MUD doesn't list.
+  - `#WALK` in Fast mode keeps the position marker right when rooms on the way are recognised.
+- **Countdown timers**: a Timers window with an editor, a toolbar button, `#COUNTDOWN` and `%countdown`. A timer runs for
+  a length of time or until a time of day (`5:30pm`). See the [Timers guide](pages/docs/guides/timers.md).
+- **zMUD import**: zMUD 7 maps (`.mdb`) are converted to `.dbm`, and `.mud` settings files keep more of their triggers,
+  buttons, gauges and status lines.
+- **Windows and editing**
+  - Button bars and the status strip are as high as their rows.
+  - The main window opens maximised on the primary monitor.
+  - A red strip beside the command line shows when triggers are off; clicking it turns them on.
+  - The package editor sets the size of buttons and gauges.
+  - Shortcuts are named Ctrl, Alt and Shift on Windows and Linux.
+  - Off macOS, the spell checker uses a UK English dictionary (en_GB), and the menus say "Centre".
 
 ## Running
 
@@ -37,6 +63,7 @@ portable install, tests):
 | `sessions/<session>/map.dbm` | the session's map (New Map), or an imported copy |
 | `sessions/<session>/scripts/`, `logs/`, `sounds/`, `data/` | Lua modules, logs, sounds, zScript's files and databases |
 | `sessions/<session>/layout.json`, `history.txt` | window layout, command history |
+| `sessions/<session>/timers.json` | the countdown timers, so a running one goes on after a restart |
 | `dictionary.txt` | words added to the spell checker off macOS (macOS keeps them in the system's dictionary) |
 | `sessions/<session>/layouts/`, `layouts/default.json` | layouts saved with Layout › Save Layout As…, and the default layout for all sessions |
 | `packages/<package>/` | shared packages any session can use |
@@ -172,8 +199,8 @@ Trimming is safe because nothing the app runs relies on reflection the trimmer c
 
 Checked in the trimmed builds: the `--smoke-test` of the arm64, x64 and universal apps (both slices), the screenshot
 tour (`AZMUD_SCREENSHOT_DIR=<dir> azMUD --demo`) on arm64 and on x64 under Rosetta, and `--loopback` for Linux x64 and
-arm64 under Xvfb in Docker. They show the same output as the untrimmed builds. The Windows build is packaged and
-checked for its files, but has not been run.
+arm64 under Xvfb in Docker. They show the same output as the untrimmed builds. The trimmed Windows x64
+build of this fork runs on Windows 11; the arm64 one has not been run.
 
 The package scripts delete the App's intermediate folder for the runtime (`obj/Release/net10.0/<rid>`) before they
 publish. The SDK's incremental ReadyToRun step keeps precompiled images that are newer than their inputs. So an
@@ -203,7 +230,7 @@ as the user plays.
 | [`src/AzMud.Mapper`](src/AzMud.Mapper/README.md) | Map model, `.dbm` storage, pathfinding, speedwalks, room tracking and automapper |
 | `src/AzMud.Mapper.UI` | Avalonia map view (described in the Mapper README) |
 | [`src/AzMud.Import`](src/AzMud.Import/README.md) | cMUD package/XML/text import and export, and the native `.azmud.json` profile format |
-| [`src/AzMud.App`](src/AzMud.App/README.md) | Desktop UI: several sessions as tabs, each a dock layout (the map, named windows, status strip, status window, four button bars and debugger dock, tab, float or pin around the output; saved per session), each with the zScript and Lua engines and their UI (`IClientUi`: named windows, dialogs, find, debugger, help, sounds, packages); cMUD's auto-reconnect, timestamps, #MENU and MXP link menus, the status bar (coloured items, clickable gauges, MXP gauges and stats, timers), button appearance, colour schemes; File › Export Settings, the syntax check and Compatibility Report, cMUD's command-line keys, proxies, map favourites and zone scripts; the package editor's code completion, hints, folding, brace matching, F1 and editor colours; cMUD's Script Debugger categories with the class tree; Load/Save Layout, #MAKEWINDOW's options and a capture window's own command line and status bar; a trigger or alias from the selection, Define Macro and Record Path; sessions opened offline, session icons and notes, composite sessions and the tabs and window reopened at the next start; the log viewer; MXP frames, RELOCATE, the MXP preferences and tag table, the MSP sound list; spell checking (the macOS checker, or Hunspell with a bundled dictionary); passwords in the platform's credential store |
+| [`src/AzMud.App`](src/AzMud.App/README.md) | Desktop UI: several sessions as tabs, each a dock layout (the map, named windows, status strip, status window, four button bars and debugger dock, tab, float or pin around the output; saved per session), each with the zScript and Lua engines and their UI (`IClientUi`: named windows, dialogs, find, debugger, help, sounds, packages); cMUD's auto-reconnect, timestamps, #MENU and MXP link menus, the status bar (coloured items, clickable gauges, MXP gauges and stats, timers), the Timers window (countdown timers), button appearance, colour schemes; File › Export Settings, the syntax check and Compatibility Report, cMUD's command-line keys, proxies, map favourites and zone scripts; the package editor's code completion, hints, folding, brace matching, F1 and editor colours; cMUD's Script Debugger categories with the class tree; Load/Save Layout, #MAKEWINDOW's options and a capture window's own command line and status bar; a trigger or alias from the selection, Define Macro and Record Path; sessions opened offline, session icons and notes, composite sessions and the tabs and window reopened at the next start; the log viewer; MXP frames, RELOCATE, the MXP preferences and tag table, the MSP sound list; spell checking (the macOS checker, or Hunspell with a bundled UK English dictionary); passwords in the platform's credential store |
 | `tests/*` | xUnit tests for each project |
 
 Everything except `AzMud.App` and `AzMud.Mapper.UI` is UI-free and platform-neutral, so a future iPad front-end can
