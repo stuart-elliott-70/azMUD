@@ -25,6 +25,8 @@ This is a fork of [peter-dolkens/azMUD](https://github.com/peter-dolkens/azMUD).
   - Find Location on MUD also uses the room's exits, the directions its text names and the rooms walked through before.
   - Look (Reload Room Info) leaves out lines that came before the room, and removes unexplored exits the MUD doesn't list.
   - `#WALK` in Fast mode keeps the position marker right when rooms on the way are recognised.
+  - `#MOVE west` also follows a link to the west that has its own command (`knock` on a gate) when it is the only one that
+    way, so the marker keeps up while you follow another player.
 - **Countdown timers**: a Timers window with an editor, a toolbar button, `#COUNTDOWN` and `%countdown`. A timer runs for
   a length of time or until a time of day (`5:30pm`). See the [Timers guide](pages/docs/guides/timers.md).
 - **zMUD import**: zMUD 7 maps (`.mdb`) are converted to `.dbm`, and `.mud` settings files keep more of their triggers,
