@@ -495,7 +495,7 @@ checkout above it.
   `Interaction` is the drag preview the renderer draws (moved rooms and labels, a link being drawn or reshaped, a
   selection box). `SnapToGrid` (the map's `Snap`, on by default) off makes `Snap`/`SnapBend` round to whole map units
   instead, and `DragSelect` (the map's `DragSelect`, on by default) off makes a drag on empty space in edit mode scroll the
-  map instead of drawing a selection box.
+  map instead of drawing a selection box. Shift-drag draws one either way, anywhere on the map and outside edit mode too.
 - `MapView` is the control that draws the view model. It handles drag to pan, wheel/pinch/trackpad zoom, PageUp/PageDown
   for levels, Home to centre, hover tooltips, Cmd+Z / Shift+Cmd+Z (Ctrl+Z / Ctrl+Y) for undo and redo, and Escape. In
   edit mode, as in cMUD's map mode: drag a room to move it (or the selection; always a move, as in cMUD), drag a link stub

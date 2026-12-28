@@ -276,7 +276,7 @@ which is already a real dialog here.
     status bar's tracked location; Room Name, the current room in the status bar; Zone, the zone row; hidden ones are
     kept per session in `azmud.mapper.toolbars`), Grid ▸ (Grid, Snap to Grid: the map's `ShowGrid` and `Snap`), Show
     Panels (the nearby pane), Drag to Select Rooms (`DragSelect`: off, a drag on empty space
-    in edit mode scrolls the map), Zoom In, Zoom Out, Normal Size (100%), Centre on Selected Room, Centre on Current
+    in edit mode scrolls the map; Shift-drag draws a selection box either way, also outside edit mode), Zoom In, Zoom Out, Normal Size (100%), Centre on Selected Room, Centre on Current
     Room, Spreadsheet View… (the rooms of the zone, or of every zone, sorted by any column and filtered; double-click a
     room for Room Properties, Show on Map centres it; in Map mode or with Edit map on, the vnum, name, short name,
     level and position cells are edited as drafts that Save Changes writes as one undo step, Revert drops, and closing

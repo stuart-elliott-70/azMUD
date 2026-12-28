@@ -306,7 +306,7 @@ public static class MapPreferenceCatalog
             "When mapping, a move to where a room of the same name already is links to it, if its exit back is unexplored (a stub) or missing.",
             "Connect new rooms to unexplored exits");
         Switch("DragSelect", "Interface", "Interface", "Drag to select rooms", p => p.DragSelect, (p, v) => p.DragSelect = v,
-            "Dragging on empty map space selects rooms; off, it scrolls the map. Also View › Drag to Select Rooms.",
+            "Dragging on empty map space selects rooms; off, it scrolls the map. Also View › Drag to Select Rooms. Shift-drag always selects.",
             "Drag on empty space to select rooms (off: drag scrolls)");
         Switch("AlwaysConnect", "Interface", "Interface", "Always link to an existing room in that direction", p => p.AlwaysConnect, (p, v) => p.AlwaysConnect = v,
             "When mapping, a move to where a room already is links to it, whatever its name, rather than making a new room.");

@@ -220,6 +220,49 @@ public sealed class MapMenuSupportTests
         Assert.Equal([1, 2, 3], vm.SelectedRoomIds.Order());
         window.Close();
     });
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Shift_drag_draws_a_selection_box_with_drag_to_select_off(bool editing) => Ui(() =>
+    {
+        var db = MapDatabase.Load(TestMaps.Grid());
+        var vm = new MapViewModel { Database = db, FollowCurrentRoom = false, Editor = new MapEditor(db), EditMode = editing, DragSelect = false };
+        vm.ShowZone(1);
+        vm.Scale = 0.1;
+        vm.Center = new Point(240, 240);
+        var before = db.GetRoom(1)!;
+        var (x, y) = (before.X, before.Y);
+        var window = new Window { Width = 200, Height = 200, Content = new MapView { ViewModel = vm } };
+        window.Show();
+        void Drag(Point from, Point to)
+        {
+            window.MouseDown(from, MouseButton.Left, RawInputModifiers.Shift);
+            window.MouseMove(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2), RawInputModifiers.Shift | RawInputModifiers.LeftMouseButton);
+            window.MouseMove(to, RawInputModifiers.Shift | RawInputModifiers.LeftMouseButton);
+            Assert.NotNull(vm.Interaction?.SelectionBox);
+            window.MouseUp(to, MouseButton.Left, RawInputModifiers.Shift);
+        }
+        Drag(new Point(50, 50), new Point(140, 82));
+        Assert.Equal([1, 2, 3], vm.SelectedRoomIds.Order());
+        Assert.Equal(240, vm.Center.X, 3);
+
+        // From a room: still a box (nothing moves), and it adds to the selection.
+        window.MouseDown(new Point(20, 180), MouseButton.Left);
+        window.MouseUp(new Point(20, 180), MouseButton.Left);
+        Assert.Empty(vm.SelectedRoomIds);
+        Drag(new Point(76, 76), new Point(105, 80));
+        Assert.Equal([1, 2], vm.SelectedRoomIds.Order());
+        Assert.Equal((x, y), (db.GetRoom(1)!.X, db.GetRoom(1)!.Y));
+        Drag(new Point(118, 60), new Point(140, 82));
+        Assert.Equal([1, 2, 3], vm.SelectedRoomIds.Order());
+
+        // Not dragged: a Shift-click takes a room out again.
+        window.MouseDown(new Point(100, 76), MouseButton.Left, RawInputModifiers.Shift);
+        window.MouseUp(new Point(100, 76), MouseButton.Left, RawInputModifiers.Shift);
+        Assert.Equal([1, 3], vm.SelectedRoomIds.Order());
+        window.Close();
+    });
+
     [Fact]
     public Task Dragging_a_room_always_moves_it_and_dragging_a_stub_links_it() => Ui(() =>
     {

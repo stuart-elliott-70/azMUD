@@ -54,7 +54,7 @@ public sealed class MapLabelEventArgs(MapLabel? label, Point mapPosition) : Even
 /// with pan (drag), zoom (wheel / pinch / trackpad magnify), level switching (PageUp/PageDown), hover tooltips,
 /// selection, double-click to walk and right-click for a context menu. In edit mode (<see cref="MapViewModel.EditMode"/>)
 /// it edits like cMUD's map mode: drag rooms (snapped to the grid, the whole selection moves), drag from a room edge to
-/// another room to link them, drag labels, rubber-band selection on empty space, the Add Room / Text tools, Delete to
+/// another room to link them, drag labels, rubber-band selection on empty space (or anywhere with Shift), the Add Room / Text tools, Delete to
 /// delete the selection and Cmd+Z / Shift+Cmd+Z (Ctrl+Z / Ctrl+Y) to undo and redo. Selected links show handles: drag
 /// a bend to move it, double-click a link to add a bend, drag an end of the link onto another room to reconnect it.
 /// </summary>
@@ -96,6 +96,7 @@ public sealed class MapView : Control
     private MapDir _linkDir;
     private Vector _anchorOffset;
     private bool _toggleOnRelease;
+    private bool _shiftBox; // pressed with Shift: a drag draws a selection box, a click toggles
     private KeyModifiers _pressModifiers;
     private double _pinchStartScale;
 
@@ -244,10 +245,18 @@ public sealed class MapView : Control
         _pressLabel = null;
         _pressLink = null;
         _toggleOnRelease = false;
+        _shiftBox = false;
         _pressModifiers = e.KeyModifiers;
         _drag = Drag.Pan;
 
-        if (left && Editing)
+        if (left && shift && vm.Tool == MapEditTool.Select && (e.KeyModifiers & KeyModifiers.Alt) == 0)
+        {
+            // zMUD's selection box, wherever the drag starts and whether or not the map can be edited. Not dragged, it is a
+            // Shift-click (see Click).
+            _drag = Drag.Select;
+            _shiftBox = true;
+        }
+        else if (left && Editing)
         {
             if (vm.HitTestBend(p, size) is { } bend)
             {
@@ -425,6 +434,11 @@ public sealed class MapView : Control
             if (room is not null) RoomClicked?.Invoke(this, new MapRoomEventArgs(room, p, modifiers));
             return;
         }
+        if (_shiftBox)
+        {
+            ShiftClick(vm, p, modifiers);
+            return;
+        }
         switch (_drag)
         {
             case Drag.MoveRooms or Drag.Link when _pressRoom is { } room:
@@ -443,6 +457,22 @@ public sealed class MapView : Control
                 if (!shift) vm.ClearSelection();
                 break;
         }
+    }
+
+    /// <summary>Shift-click while editing: what is under the pointer joins the selection, or leaves it.</summary>
+    private void ShiftClick(MapViewModel vm, Point p, KeyModifiers modifiers)
+    {
+        var size = Bounds.Size;
+        if (vm.HitTestBend(p, size) is { } bend) vm.SelectBend(bend.Link.Exit.Id, bend.Index);
+        else if (vm.HitTestRoom(p, size) is { } room)
+        {
+            vm.Select(room.Id, toggle: true);
+            RoomClicked?.Invoke(this, new MapRoomEventArgs(room, p, modifiers));
+        }
+        else if (vm.HitTestMarkedLinks(p, size) is { Count: > 0 } marked) vm.SelectMarkedLink(marked, toggle: true);
+        else if (vm.HitTestZoneLink(p, size) is { } zoneLink) vm.SelectExit(zoneLink.Exit.Id, toggle: true);
+        else if (vm.HitTestLabel(p, size) is { } label) vm.SelectLabel(label.Id, toggle: true);
+        else if (vm.HitTestLink(p, size) is { } link) vm.SelectExit(link.Exit.Id, toggle: true);
     }
 
     private void Drop(MapViewModel vm, Point p)
@@ -492,6 +522,7 @@ public sealed class MapView : Control
         _pressAt = null;
         _dragging = false;
         _drag = Drag.None;
+        _shiftBox = false;
         _pressRoom = null;
         _pressLabel = null;
         _pressLink = null;
