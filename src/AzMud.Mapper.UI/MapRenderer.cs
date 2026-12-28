@@ -88,11 +88,11 @@ public sealed class MapRenderer
 
         // Large parts of big levels on screen (zone overview): rooms and links are drawn from cached geometry, one
         // path per colour, under the view transform, instead of one draw call per item.
-        var batch = UseBatch(level, visible, s.Scale);
-        var cache = batch ? CacheFor(level) : null;
-
         // zMUD 7 look (RaisedRoomEdges): links are crisp 1-pixel lines, centred on a pixel so they are not blurred over two.
+        // Its lines and raised edges sit on whole pixels, which a path in map units can't give: it is always drawn item by
+        // item, or the look would change as more or less of a big level comes into view.
         var crisp = settings.RaisedRoomEdges;
+        var cache = !crisp && UseBatch(level, visible, s.Scale) ? CacheFor(level) : null;
         var scaledLinePx = Math.Clamp(s.Scale * 10, 1, 2.5);
         var linePx = crisp ? 1 : scaledLinePx;
         Point Px(Point p) => crisp ? new Point(Math.Floor(p.X) + 0.5, Math.Floor(p.Y) + 0.5) : p;

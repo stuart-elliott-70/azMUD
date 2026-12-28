@@ -63,6 +63,47 @@ public sealed class RenderTests(ITestOutputHelper output)
         Assert.True(link.R < 100 && link.G < 100 && link.B < 100, $"link pixel {link}");
     });
 
+    [Theory]
+    [InlineData(0.2)]
+    [InlineData(0.152)]
+    [InlineData(0.06)]
+    public Task The_classic_look_is_the_same_for_a_big_zone_as_for_a_small_one(double scale) => Ui(() =>
+    {
+        // Levels of 300 rooms or more can be drawn from cached paths when much of them is in view: not in this look.
+        static (MapDatabase Db, int Zone) Grid(int far)
+        {
+            var db = new MapDatabase();
+            var zone = db.CreateZone("Moor").Id;
+            var editor = new AzMud.Mapper.Editing.MapEditor(db) { RecordUndo = false };
+            var rooms = new Dictionary<(int, int), int>();
+            for (var x = 0; x < 14; x++)
+                for (var y = 0; y < 14; y++)
+                    rooms[(x, y)] = editor.AddRoom(zone, x * 240, y * 240, 0, "Moor").Id;
+            foreach (var ((x, y), id) in rooms)
+                foreach (var d in new[] { MapDir.East, MapDir.South, MapDir.SouthEast, MapDir.SouthWest })
+                {
+                    var (dx, dy, _) = d.Delta();
+                    if (rooms.TryGetValue((x + dx, y + dy), out var to)) editor.LinkRooms(id, d, to, d.Reverse(), true);
+                }
+            for (var i = 0; i < far; i++) editor.AddRoom(zone, 9000 + i % 12 * 240, i / 12 * 240, 0, "Far"); // out of view
+            return (db, zone);
+        }
+        var images = new[] { 0, 120 }.Select(far =>
+        {
+            var (db, zone) = Grid(far);
+            var vm = new MapViewModel { Database = db, FollowCurrentRoom = false, Settings = MapRenderSettings.FromPreferences(new MapPreferences { ClassicLook = true }) };
+            vm.ShowZone(zone);
+            vm.CurrentRoomId = db.Rooms.First().Id;
+            vm.Scale = scale;
+            vm.Center = new Point(1560 + 13, 1560 + 7);
+            return MapImageExporter.Render(vm, new PixelSize(500, 500));
+        }).ToList();
+        for (var x = 0; x < 500; x++)
+            for (var y = 0; y < 500; y += 7)
+                Assert.Equal(Pixel(images[0], x, y), Pixel(images[1], x, y));
+        foreach (var image in images) image.Dispose();
+    });
+
     [Fact]
     public Task Current_room_is_marked_in_blue() => Ui(() =>
     {
