@@ -183,6 +183,40 @@ public class PackageEditorToolTests
     }
 
     [AvaloniaFact]
+    public async Task A_layout_without_the_editor_keeps_everything_else_and_the_editors_place()
+    {
+        var (harness, tab, window) = await StartAsync();
+        await using var _ = harness;
+        var layout = tab.Layout;
+        Open(tab);
+        var host = FloatingHost(tab);
+        host.Width = 1000;
+        host.Height = 700;
+        Ui.Drain();
+
+        // Left open floating: a session starts without it, and it opens where it was.
+        var floating = LayoutSerializer.Deserialize(LayoutSerializer.Serialize(layout.Capture()))!.WithoutTool(ToolIds.Editor);
+        Assert.Empty(floating.Windows);
+        layout.Close(layout.Editor);
+        layout.Restore(floating, mapOpen: false);
+        Ui.Drain();
+        Assert.False(layout.IsOpen(layout.Editor));
+        Assert.Contains("\"output\"", LayoutSerializer.Serialize(layout.Capture()));
+        Open(tab);
+        Assert.Equal(1000, layout.WindowOf(layout.Editor)!.Width);
+
+        // Left open docked.
+        layout.DockAt(layout.Editor, DockIds.Bottom);
+        Ui.Drain();
+        var docked = LayoutSerializer.Deserialize(LayoutSerializer.Serialize(layout.Capture()))!.WithoutTool(ToolIds.Editor);
+        layout.Restore(docked, mapOpen: false);
+        Ui.Drain();
+        Assert.False(layout.IsOpen(layout.Editor));
+        Assert.Contains("\"output\"", LayoutSerializer.Serialize(layout.Capture()));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Ask_Claude_opens_the_sessions_one_Claude_pane_beside_the_editor_in_its_window()
     {
         var (harness, tab, window) = await StartAsync(claude: true);

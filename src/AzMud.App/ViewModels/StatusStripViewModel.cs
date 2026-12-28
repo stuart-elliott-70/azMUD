@@ -460,14 +460,16 @@ public sealed partial class GaugeViewModel(string id, StatusStripViewModel? owne
 
     internal bool FromSetting { get; set; }
 
-    [ObservableProperty] public partial string Caption { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BarText))]
+    public partial string Caption { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FillWidth), nameof(Text))]
+    [NotifyPropertyChangedFor(nameof(FillWidth), nameof(Text), nameof(BarText))]
     public partial double Value { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FillWidth), nameof(Text))]
+    [NotifyPropertyChangedFor(nameof(FillWidth), nameof(Text), nameof(BarText))]
     public partial double Maximum { get; set; } = 100;
 
     [ObservableProperty] public partial IBrush Fill { get; set; } = new SolidColorBrush(DefaultColor);
@@ -503,7 +505,15 @@ public sealed partial class GaugeViewModel(string id, StatusStripViewModel? owne
 
     public double FillWidth => Maximum <= 0 ? 0 : Width * Math.Clamp(Value / Maximum, 0, 1);
 
-    public string Text => string.Create(CultureInfo.InvariantCulture, $"{Caption} {Value:0.##}/{Maximum:0.##}").Trim();
+    /// <summary>The caption with the value after it, or alone when the caption shows values itself (<c>@hp/@maxhp</c>).</summary>
+    public string Text => _captionHasValues && Caption.Length > 0
+        ? Caption
+        : string.Create(CultureInfo.InvariantCulture, $"{Caption} {Value:0.##}/{Maximum:0.##}").Trim();
+
+    /// <summary>A gauge on a button bar shows its caption alone, as zMUD's; without a caption it shows its value.</summary>
+    public string BarText => Caption.Length > 0 ? Caption : Text;
+
+    private bool _captionHasValues;
 
     /// <summary>A click (cMUD: "you can click on a gauge to execute a script, just like with a button").</summary>
     [RelayCommand]
@@ -516,6 +526,7 @@ public sealed partial class GaugeViewModel(string id, StatusStripViewModel? owne
     {
         Command = d.Command;
         Language = d.Language;
+        _captionHasValues = d.Caption.Contains('@') && d.Caption.IndexOf('/') > 0;
         Hint = d.Hint;
         Width = d.Width > 0 ? d.Width : BarWidth;
         Height = d.Height > 0 ? d.Height : double.NaN;

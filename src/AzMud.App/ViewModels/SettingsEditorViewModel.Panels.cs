@@ -38,7 +38,7 @@ public sealed partial class KindFilterViewModel(SettingKind kind, SettingsEditor
         SettingKind.Path => "Paths",
         var k => k + "s",
     } + (SettingsEditorViewModel.FunctionKeyKinds.FirstOrDefault(p => p.Value == Kind) is { Value: not null } key ? $", F{key.Key}" : "")
-      + " (⌘-click to combine)";
+      + Services.PlatformInfo.Keys(" (⌘-click to combine)");
 
     [ObservableProperty] public partial bool IsChecked { get; internal set; }
 

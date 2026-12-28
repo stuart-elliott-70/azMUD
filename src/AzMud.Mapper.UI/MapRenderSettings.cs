@@ -18,6 +18,18 @@ public sealed class MapRenderSettings
     /// <summary>Room border.</summary>
     public Color RoomBorderColor { get; set; } = Colors.Black;
 
+    /// <summary>
+    /// The classic zMUD 7 look (map preference Map style): rooms with a raised 1-pixel edge (<see cref="RoomEdgeLight"/>
+    /// top and left, <see cref="RoomEdgeDark"/> bottom and right) instead of an outline, and links as crisp 1-pixel lines.
+    /// </summary>
+    public bool RaisedRoomEdges { get; set; }
+
+    /// <summary>The light (top, left) edge of a raised room (zMUD: white).</summary>
+    public Color RoomEdgeLight { get; set; } = Colors.White;
+
+    /// <summary>The dark (bottom, right) edge of a raised room (zMUD: 160 grey).</summary>
+    public Color RoomEdgeDark { get; set; } = Color.FromRgb(160, 160, 160);
+
     /// <summary>Link colour (cMUD <c>LineCol</c>: black).</summary>
     public Color LineColor { get; set; } = Colors.Black;
 
@@ -144,6 +156,9 @@ public sealed class MapRenderSettings
             FontBold = (p.FontStyle & MapPreferences.FontBold) != 0,
             FontItalic = (p.FontStyle & MapPreferences.FontItalic) != 0,
             ColorRoomsWithoutRealVnum = p.ColorRoomsWithoutRealVnum,
+            RaisedRoomEdges = p.ClassicLook,
+            RoomEdgeLight = ToColor(p.EdgeLightColor),
+            RoomEdgeDark = ToColor(p.EdgeDarkColor),
             RealVnumColor = p.RealVnumColor.IsNone ? Color.FromRgb(128, 128, 128) : ToColor(p.RealVnumColor),
             Background = palette.Background,
             GridColor = palette.Grid,

@@ -1070,6 +1070,8 @@ public sealed class MapService : IMapService
 
     public bool SetCurrentRoom(int id, bool clearQueue) => Tracker.SetCurrentRoom(id, clearQueue);
 
+    public void IgnoreRoomInfo(int count) => Tracker.IgnoreRoomInfo(count);
+
     int IMapService.GetRoomLink(int roomId, string direction)
     {
         var exit = Database.GetRoom(roomId) is null ? null : FindExit(roomId, direction);
@@ -1244,7 +1246,16 @@ public sealed class MapService : IMapService
     }
 
     /// <summary><c>#LOOK</c> / <c>#FIND</c>: sets <see cref="RoomTracker.PendingLook"/>.</summary>
-    public void ExpectLook(MapLookMode mode) => Tracker.PendingLook = mode;
+    public void ExpectLook(MapLookMode mode)
+    {
+        Tracker.PendingLook = mode;
+        // A move still waiting for its room (the map is out of step) would take the look's answer as that room, and the
+        // lines before the look (chat, people arriving) are not part of the room.
+        Tracker.ClearQueue();
+        Tracker.ForgetMovesSent();
+        Tracker.IgnoreRoomInfo(0);
+        foreach (var c in Tracker.Captures) c.Reset();
+    }
 
     /// <summary>
     /// <c>%maplocked</c>: the map is locked against editing in the map view (scripts can still edit). It follows the

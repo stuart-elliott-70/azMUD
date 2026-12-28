@@ -102,6 +102,146 @@ public class MapperEditingTests
 
     private static IEnumerable<MenuItem> Children(MenuItem item) => item.ItemsSource?.OfType<MenuItem>() ?? [];
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_box_of_a_link_to_another_zone_is_dragged_further_out(bool classic)
+    {
+        using var f = new Fixture();
+        var (window, panel) = await f.OpenAsync(1004);
+        var mapper = f.Mapper;
+        mapper.EditMode = true;
+        var prefs = mapper.Map!.Preferences.Clone();
+        prefs.ClassicLook = classic;
+        prefs.Snap = true;
+        mapper.Map.ApplyPreferences(prefs);
+        var editor = mapper.Map.Editor;
+        var other = editor.AddZone("Far Isle");
+        var room = editor.AddRoom(f.Room(1004).ZoneId, 6060, 6060, 0, "Pier");
+        var far = editor.AddRoom(other.Id, 0, 0, 0, "Beach");
+        var (link, back) = editor.LinkRooms(room.Id, MapDir.East, far.Id, MapDir.West, true);
+        var view = mapper.View;
+        view.Scale = 0.2;
+        view.Center = new Point(room.X, room.Y);
+        Ui.Drain();
+        LinkVisual Drawn() => view.Geometry!.GetLevel(0)!.Links.Single(l => l.Exit.Id == link.Id);
+        Point End() => new((Drawn().Points[^1].X - room.X) * 0.2, (Drawn().Points[^1].Y - room.Y) * 0.2);
+        var usual = End();
+        var rooms = f.Db.Rooms.Count();
+
+        // Out to the east, a little off the line: Snap to Grid keeps it in line with the room.
+        Drag(window, At(window, panel, usual.X, usual.Y), At(window, panel, 121, 4));
+        Assert.Equal((600, 0), link.StubOffset);
+        Assert.Equal((0, 0), back!.StubOffset);
+        Assert.Equal(new Point(120, 0), End());
+        Assert.Equal(far.Id, link.ToId);
+        Assert.Equal([link.Id], view.SelectedExitIds);
+        using (var frame = window.CaptureRenderedFrame()!) TestShots.Save(frame, $"map-zone-link-{(classic ? "classic" : "azmud")}.png");
+
+        // Anywhere, and the room takes it along; it is kept in the map file.
+        Drag(window, At(window, panel, 120, 0), At(window, panel, 60, -84));
+        Assert.Equal((300, -420), link.StubOffset);
+        editor.SetProperty(room, nameof(MapRoom.X), 6300);
+        Assert.Equal(6600, Drawn().Points[^1].X);
+        editor.SetProperty(room, nameof(MapRoom.X), 6060);
+        var file = f.Dir.File("saved.dbm");
+        f.Db.SaveAs(file);
+        Assert.Equal((300, -420), MapDatabase.Load(file).Exits.Get(link.Id)!.StubOffset);
+
+        // Undo, then back to its usual place: from the menu, and by dropping it on its room.
+        Assert.True(view.Undo()); Assert.True(view.Undo()); Assert.True(view.Undo());
+        Assert.Equal((600, 0), link.StubOffset);
+        Ui.Drain();
+        var menu = RightClick(window, panel, At(window, panel, 120, 0));
+        Assert.True(Find(menu, "Put box back beside room").IsEnabled);
+        view.ResetZoneLink(link.Id);
+        Assert.Equal(usual, End());
+        view.MoveZoneLink(link.Id, new Point(room.X + 600, room.Y));
+        Ui.Drain();
+        Drag(window, At(window, panel, 120, 0), At(window, panel, 3, 3));
+        Assert.Equal((0, 0), link.StubOffset);
+        Assert.Equal(rooms, f.Db.Rooms.Count());
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Up_down_loop_and_other_links_are_clicked_on_their_marks(bool classic)
+    {
+        using var f = new Fixture();
+        var (window, panel) = await f.OpenAsync(1004);
+        var mapper = f.Mapper;
+        mapper.EditMode = true;
+        var prefs = mapper.Map!.Preferences.Clone();
+        prefs.ClassicLook = classic;
+        mapper.Map.ApplyPreferences(prefs);
+        var editor = mapper.Map.Editor;
+        var zone = f.Room(1004).ZoneId;
+        var room = editor.AddRoom(zone, 6000, 6000, 0, "Hall");
+        var above = editor.AddRoom(zone, 6000, 6000, 1, "Loft");
+        var (up, _) = editor.LinkRooms(room.Id, MapDir.Up, above.Id, MapDir.Down, true);
+        var down = editor.AddStub(room.Id, MapDir.Down);
+        var (loop, _) = editor.LinkRooms(room.Id, MapDir.North, room.Id, MapDir.North, false);
+        var (hut, _) = editor.LinkRooms(room.Id, MapDir.Other, above.Id, MapDir.Other, false);
+        editor.SetProperty(hut, nameof(MapExit.Command), "enter hut");
+        var (well, _) = editor.LinkRooms(room.Id, MapDir.Other, above.Id, MapDir.Other, false);
+        editor.SetProperty(well, nameof(MapExit.Command), "climb well");
+        mapper.View.Scale = 0.3;
+        mapper.View.Center = new Point(room.X, room.Y);
+        Ui.Drain();
+        using (var frame = window.CaptureRenderedFrame()!) TestShots.Save(frame, $"map-marks-{(classic ? "classic" : "azmud")}.png");
+
+        // The middle of each mark, from the room's box as it is drawn.
+        var view = panel.MapView;
+        var half = mapper.View.Geometry!.GetRoom(room.Id)!.Bounds.Width * 0.3 / 2;
+        var arrow = 2 * half * (classic ? 0.2 : 0.11);
+        var arrowX = -half - arrow * (classic ? 1.5 : 1.6);
+        var arrowY = classic ? half / 2 + arrow / 2 : half - 2 * half * 0.2 - arrow / 2;
+        void Click(double dx, double dy)
+        {
+            ResetClicks(window);
+            window.MouseDown(At(window, panel, dx, dy), MouseButton.Left);
+            window.MouseUp(At(window, panel, dx, dy), MouseButton.Left);
+            Ui.Drain();
+        }
+        var rooms = f.Db.Rooms.Count();
+        Click(arrowX, -arrowY);
+        Assert.Equal([up.Id], mapper.View.SelectedExitIds);
+        using (var frame = window.CaptureRenderedFrame()!) TestShots.Save(frame, $"map-marks-{(classic ? "classic" : "azmud")}-up.png");
+        Click(arrowX, arrowY);
+        Assert.Equal([down.Id], mapper.View.SelectedExitIds);
+        Click(0, -half - 2 * half * 0.18);
+        Assert.Equal([loop.Id], mapper.View.SelectedExitIds);
+
+        // Two links share the dot: each click takes the next, and the menu names them.
+        var dot = half + 2 * half * 0.22 * 1.35 / Math.Sqrt(2);
+        Click(dot, dot);
+        Assert.Equal([hut.Id], mapper.View.SelectedExitIds);
+        Click(dot, dot);
+        Assert.Equal([well.Id], mapper.View.SelectedExitIds);
+        var menu = RightClick(window, panel, At(window, panel, dot, dot));
+        Assert.True(Find(menu, "climb well").IsChecked);
+        Assert.False(Find(menu, "enter hut").IsChecked);
+
+        // The link menu: Delete link removes the up link, and only that.
+        menu = RightClick(window, panel, At(window, panel, arrowX, -arrowY));
+        Assert.Equal([up.Id], mapper.View.SelectedExitIds);
+        Assert.False(Find(menu, "Add bend").IsEnabled);
+        Find(menu, "Delete link").Command?.Execute(null);
+        if (f.Db.Exits.Get(up.Id) is not null) Find(menu, "Delete link").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        Ui.Drain();
+        Assert.DoesNotContain(f.Db.ExitsFrom(room.Id), x => x.Direction == MapDir.Up && !x.IsStub);
+        Assert.NotNull(f.Db.Exits.Get(down.Id));
+        Assert.Equal(rooms, f.Db.Rooms.Count());
+
+        // Relink the down stub: the way back is up.
+        mapper.StartRelink(down.Id);
+        Assert.True(mapper.FinishRelink(above.Id));
+        Assert.Contains(f.Db.ExitsFrom(above.Id), x => x.ToId == room.Id && x.Direction == MapDir.Up);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public async Task Relink_Link_turns_a_stub_into_a_link_to_the_room_clicked_next()
     {

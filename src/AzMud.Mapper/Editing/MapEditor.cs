@@ -502,6 +502,16 @@ public sealed class MapEditor
     /// <summary>Removes every bend of a link ("Straighten Link"). False when it had none.</summary>
     public bool StraightenLink(int exitId) => SetBends(exitId, []);
 
+    /// <summary>Places the end of a link to another zone, from its room's centre (<see cref="MapExit.StubOffset"/>; 0,0 = its usual place). One undo step.</summary>
+    public bool SetStubOffset(int exitId, int x, int y)
+    {
+        if (Database.Exits.Get(exitId) is not { } exit || exit.StubOffset == (x, y)) return false;
+        using var g = Group("Move zone link");
+        SetProperty(exit, nameof(MapExit.X0), x);
+        SetProperty(exit, nameof(MapExit.Y0), y);
+        return true;
+    }
+
     private void SetBendsCore(MapExit exit, IReadOnlyList<(int X, int Y)> points)
     {
         var reverse = exit.Reverse;

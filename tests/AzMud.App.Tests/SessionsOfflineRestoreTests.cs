@@ -275,7 +275,16 @@ public class SessionsOfflineRestoreTests
         Assert.True(WindowPlacement.Restore(next, vm.Prefs));
         Assert.Equal((1000, 700), (next.Width, next.Height));
         Assert.Equal(WindowStartupLocation.Manual, next.WindowStartupLocation);
-        Assert.Equal(new Avalonia.PixelPoint(120, 80), next.Position);
+        Assert.Equal(WindowState.Maximized, next.WindowState);
+        Assert.NotEqual(new Avalonia.PixelPoint(120, 80), next.Position); // the primary monitor, not where it was
+        Assert.Equal(new Avalonia.PixelPoint(460, 190), WindowPlacement.CentredOn(new Avalonia.PixelRect(0, 0, 1920, 1080), 1000, 700, 1));
+        Assert.Equal(new Avalonia.PixelPoint(-1920, 0), WindowPlacement.CentredOn(new Avalonia.PixelRect(-1920, 0, 1000, 600), 1000, 700, 1.5));
+
+        // Always closed maximised, so no bounds were ever saved: it still opens maximised.
+        vm.Prefs.Set("WindowWidth", null, "0");
+        var first = new Window();
+        Assert.True(WindowPlacement.Restore(first, vm.Prefs));
+        Assert.Equal(WindowState.Maximized, first.WindowState);
 
         vm.Prefs.Set("RestoreWindow", null, "0");
         Assert.False(WindowPlacement.Restore(new Window(), vm.Prefs));

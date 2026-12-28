@@ -7,7 +7,7 @@ namespace AzMud.App.ViewModels;
 
 /// <summary>
 /// The commands of cMUD's room menu (right-click a room; <c>Views/MapPanel.RoomItems</c> lays it out in cMUD's order):
-/// Set Current Position, Center; Cut, Copy, Paste; Speedwalk to room, Save path to room, Highlight path; Add to
+/// Set Current Position, Centre; Cut, Copy, Paste; Speedwalk to room, Save path to room, Highlight path; Add to
 /// favorites, Set portal, Merge rooms, Execute Room Script, Delete Room; Label ▸; azMUD's Edit ▸ (No Portal, No Recall
 /// among them); Properties. The ones that change the map (Cut, Paste, Set portal, Merge rooms, Delete Room, Label, the
 /// flags) need Edit map (<see cref="CanEditMap"/>).
@@ -17,7 +17,7 @@ public sealed partial class MapperViewModel
     private IReadOnlyList<int> _roomClipboard = [];
     private bool _clipboardIsCut;
 
-    /// <summary>Center: shows the room in the middle of the view (the view stops following the current room).</summary>
+    /// <summary>Centre: shows the room in the middle of the view (the view stops following the current room).</summary>
     public void CenterOnRoom(int roomId)
     {
         if (_map?.Database.GetRoom(roomId) is null) return;

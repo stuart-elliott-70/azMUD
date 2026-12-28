@@ -357,7 +357,7 @@ public partial class MapPanel : UserControl
     }
 
     /// <summary>
-    /// cMUD's room menu, in cMUD's order: Set Current Position, Center | Cut, Copy, Paste | Speedwalk to room, Save path to
+    /// cMUD's room menu, in cMUD's order: Set Current Position, Centre | Cut, Copy, Paste | Speedwalk to room, Save path to
     /// room, Highlight path | Add to favorites, Set portal, Merge rooms (Ctrl+G), Execute Room Script, Delete Room (Del) |
     /// Label ▸ (None | the eight sides | Middle), azMUD's own editing items in one submenu (No Portal and No Recall among
     /// them), Edit map, and Properties (Ctrl+P) last, as in cMUD. What changes the map (Cut, Paste, Add to favorites, Set portal, Merge rooms, Delete Room, Label) is
@@ -388,7 +388,7 @@ public partial class MapPanel : UserControl
         }
 
         items.Add(Item("Set Current Position", () => vm.Teleport(id)));
-        items.Add(Item("Center", () => vm.CenterOnRoom(id)));
+        items.Add(Item("Centre", () => vm.CenterOnRoom(id)));
         items.Add(new Separator());
         items.Add(Edit("Cut", () => vm.CutRooms(id)));
         items.Add(Item("Copy", () => vm.CopyRooms(id)));
@@ -507,6 +507,13 @@ public partial class MapPanel : UserControl
         var toName = exit.IsStub ? "(unexplored)" : RoomTitle(db.GetRoom(exit.ToId));
         var drawn = view.LinkVisualOf(exit.Id) is not null;
 
+        // Links that share one dot: which of them the menu is for.
+        if (e.MarkedExits.Count > 1)
+        {
+            foreach (var shared in e.MarkedExits)
+                items.Add(Radio($"{LinkName(shared)} → {(shared.IsStub ? "(unexplored)" : RoomTitle(db.GetRoom(shared.ToId)))}", shared.Id == exit.Id, () => view.SelectExit(shared.Id)));
+            items.Add(new Separator());
+        }
         items.Add(Edit("Delete link", () => vm.DeleteLink(exit.Id), key: new KeyGesture(Key.Delete)));
         items.Add(Edit("Relink Link", () => vm.StartRelink(exit.Id), key: new KeyGesture(Key.R, KeyModifiers.Control)));
         items.Add(new Separator());
@@ -525,6 +532,9 @@ public partial class MapPanel : UserControl
             if (e.BendIndex is { } index) vm.RemoveBend(exit.Id, index);
             else if (exit.Bends.Count > 0) vm.RemoveBend(exit.Id, NearestBend(exit, at));
         }, drawn && exit.Bends.Count > 0));
+
+        if (exit.StubOffset != (0, 0))
+            items.Add(Edit("Put box back beside room", () => view.ResetZoneLink(exit.Id)));
 
         // azMUD's own, after cMUD's.
         var kind = exit.Kind is { IsLocked: true } ? DoorKind.Locked : door ? DoorKind.Door : DoorKind.None;
@@ -554,6 +564,9 @@ public partial class MapPanel : UserControl
         items.Add(properties);
         return items;
     }
+
+    /// <summary>What a link is walked with: its own command, else its direction.</summary>
+    private static string LinkName(MapExit exit) => exit.Command.Trim() is { Length: > 0 } command ? command : exit.Direction.ToString();
 
     /// <summary>The index of the bend nearest a map point.</summary>
     private static int NearestBend(MapExit exit, Point at)

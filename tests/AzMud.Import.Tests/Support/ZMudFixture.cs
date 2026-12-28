@@ -68,7 +68,7 @@ internal sealed class ZMudFixture
     }
 
     public ZMudFixture Trigger(string pattern, string value, string cls = "", bool newline = true, bool prompt = false, int type = 0,
-        bool enabled = true, int unknownByte4 = 0)
+        bool enabled = true, int unknownByte4 = 0, bool regex = false)
     {
         _triggers.WriteByte(1);
         Str(_triggers, pattern);
@@ -84,6 +84,7 @@ internal sealed class ZMudFixture
         if (!Old)
         {
             BitConverter.GetBytes(type).CopyTo(b, 19);
+            b[24] = (byte)(regex ? 1 : 0);
             b[25] = 1;
         }
         _triggers.Write(b);
@@ -117,6 +118,30 @@ internal sealed class ZMudFixture
         tail[19] = 1;
         tail[26] = 1;
         _buttons.Write(tail);
+        return this;
+    }
+
+    /// <summary>A gauge button with every field that describes it.</summary>
+    public ZMudFixture Gauge(string caption, string value, string max, string low, string id, int panel, int color, int lowColor, string cls = "")
+    {
+        _buttons.WriteByte(1);
+        foreach (var s in new[] { "", caption, value, "", "", "" }) Str(_buttons, s);
+        var b = new byte[22];
+        b[0] = 120;
+        b[2] = 24;
+        b[18] = 1;
+        b[20] = b[21] = 0xFF;
+        _buttons.Write(b);
+        Str(_buttons, "");
+        Bytes(_buttons, 1, 0, 0, 0, 0, 0, 1, color, 0, lowColor, 0);
+        Str(_buttons, max);
+        Str(_buttons, low);
+        Bytes(_buttons, 0, 1);
+        Str(_buttons, id);
+        Bytes(_buttons, panel, 0, 0, 0);
+        Str(_buttons, cls);
+        Bytes(_buttons, 0, 1);
+        Str(_buttons, "");
         return this;
     }
 

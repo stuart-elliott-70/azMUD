@@ -26,6 +26,15 @@ public class SpellingTests
     }
 
     [Fact]
+    public void The_bundled_dictionary_is_British()
+    {
+        var checker = HunspellSpellChecker.CreateDefault();
+        Assert.All(new[] { "centre", "centred", "colour", "armour", "grey", "organise", "travelling" }, w => Assert.True(checker.Check(w), w));
+        Assert.All(new[] { "center", "color", "armor", "traveling" }, w => Assert.False(checker.Check(w), w));
+        Assert.Contains("centre", checker.Suggest("center"));
+    }
+
+    [Fact]
     public void The_bundled_dictionary_checks_and_suggests()
     {
         var h = Hunspell.Value;

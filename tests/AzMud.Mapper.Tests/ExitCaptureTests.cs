@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AzMud.Mapper.Services;
 using AzMud.Mapper.Tracking;
 
@@ -138,5 +139,29 @@ public sealed class ExitCaptureTests
         Assert.True(capture.MultiLineExits && capture.ExitsInPrompt && capture.ExitsInName);
         Assert.False(new MapperSettings().ToTextCaptureOptions().MultiLineExits);
         Assert.False(loaded.WithDefaultTextCapture().ExitsInName);
+    }
+
+    [Fact]
+    public void A_mud_without_room_names_names_the_room_by_its_first_sentence()
+    {
+        var (capture, rooms) = Capture(o =>
+        {
+            o.CaptureName = false;
+            o.ExitLine = new Regex("obvious exits? : (.*)$");
+            o.Prompt = new Regex(@"^\>\s+");
+        });
+        capture.ProcessLine("> You are standing in a small");
+        capture.ProcessLine("square. A road leads north.");
+        capture.ProcessLine("There is one obvious exit : north");
+        capture.ProcessLine("> ", isPrompt: true);
+        // Two rooms in one go, without a line for the prompt between them.
+        capture.ProcessLine("A dusty road. It goes on.");
+        capture.ProcessLine("There are two obvious exits : north and south");
+        capture.ProcessLine("> The end of the road.");
+        capture.ProcessLine("There is one obvious exit : south");
+        Assert.Equal(["You are standing in a small square", "A dusty road", "The end of the road"], rooms.Select(r => r.Name));
+        Assert.Equal("You are standing in a small\r\nsquare. A road leads north.", rooms[0].Description);
+        Assert.Equal("You cannot go that way.", capture.WithoutPrompt("> You cannot go that way."));
+        Assert.Equal("> ", capture.WithoutPrompt("> "));
     }
 }

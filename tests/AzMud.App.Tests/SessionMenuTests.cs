@@ -7,6 +7,7 @@ using AzMud.Core.Model;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Dock.Model.Core;
 
 namespace AzMud.App.Tests;
 
@@ -101,7 +102,7 @@ public class SessionMenuTests
         var toolbar = window.FindControl<StackPanel>("MainToolbar")!;
         string Caption(Control c) => ((StackPanel)((ContentControl)c).Content!).Children.OfType<TextBlock>().Last().Text!;
         var buttons = toolbar.Children.OfType<ContentControl>().ToList();
-        Assert.Equal(["Sessions", "Settings", "Library", "Aliases", "Variables", "Paths", "Triggers", "Macros", "Buttons", "Prefs", "Map"],
+        Assert.Equal(["Sessions", "Settings", "Library", "Aliases", "Variables", "Paths", "Triggers", "Macros", "Buttons", "Prefs", "Map", "Timers"],
             buttons.Select(Caption));
         UiShots.Save(window, "main-toolbar.png");
 
@@ -427,6 +428,29 @@ public class SessionMenuTests
         h.ViewModel.ToggleLockLayoutCommand.Execute(null);
         Assert.True(tab.Layout.Map.CanDrag);
         Assert.True(tab.Layout.Tools.OfType<NamedWindowTool>().Single().CanFloat);
+    }
+
+    [AvaloniaFact]
+    public async Task A_header_covers_a_strip_only_with_Button_Bar_Headers_on_and_the_layout_unlocked()
+    {
+        await using var h = TransportHarness.Create();
+        var tab = await h.ConnectAsync("Headers");
+        GripMode Grip() => Assert.IsAssignableFrom<Dock.Model.Controls.IToolDock>(tab.Layout.StatusStrip.Owner).GripMode;
+        Assert.Equal(GripMode.Hidden, Grip());
+
+        // Still none after the strip moved to a dock of its own, and after the saved layout is restored.
+        var state = tab.Layout.Capture();
+        foreach (var dock in Docks(state.Root!).Where(d => d.Items?.Any(i => i.Id == ToolIds.StatusStrip) == true)) dock.Id = null;
+        tab.Layout.Restore(state, mapOpen: false);
+        Ui.Drain();
+        Assert.Equal(GripMode.Hidden, Grip());
+
+        h.ViewModel.ToggleButtonBarHeadersCommand.Execute(null);
+        Assert.Equal(GripMode.AutoHide, Grip());
+        h.ViewModel.ToggleLockLayoutCommand.Execute(null);
+        Assert.Equal(GripMode.Hidden, Grip());
+
+        static IEnumerable<LayoutNode> Docks(LayoutNode node) => [node, .. (node.Children ?? []).SelectMany(Docks)];
     }
 
     [AvaloniaFact]

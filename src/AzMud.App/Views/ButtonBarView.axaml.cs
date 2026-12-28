@@ -30,9 +30,12 @@ public partial class ButtonBarView : UserControl
     private TopLevel? _dragTop;
     private IPointer? _pointer;
 
+    private readonly StripFit _fit;
+
     public ButtonBarView()
     {
         InitializeComponent();
+        _fit = new StripFit(this);
         AddHandler(PointerReleasedEvent, (_, e) =>
         {
             if (e.InitialPressMouseButton == MouseButton.Left && (e.Source as Control)?.DataContext is ButtonBarGaugeViewModel { Gauge.HasCommand: true } bar)
@@ -45,6 +48,13 @@ public partial class ButtonBarView : UserControl
         AddHandler(PointerMovedEvent, OnDragMoved, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnDragReleased, RoutingStrategies.Tunnel);
         AddHandler(PointerCaptureLostEvent, (_, _) => EndDrag());
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        // What it wants without a limit first: under a limit a measured height never exceeds it.
+        _fit.Measured(base.MeasureOverride(availableSize.WithHeight(double.PositiveInfinity)).Height);
+        return base.MeasureOverride(availableSize);
     }
 
     private ButtonBarViewModel? Bar => DataContext as ButtonBarViewModel;

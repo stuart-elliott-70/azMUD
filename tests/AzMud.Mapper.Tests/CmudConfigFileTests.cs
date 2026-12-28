@@ -49,6 +49,23 @@ public sealed class CmudConfigFileTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void A_version_211_zfg_of_zMUD_gives_the_exit_and_prompt_patterns()
+    {
+        var newer = Zfg214("obvious exit", @"^\>\s+");
+        byte[] bytes = [0xD3, .. newer[1..^8], 1, 0, 0, 0, 0]; // the regex flag straight after the pattern, then four zeros
+        var zfg = CmudMapperConfigFile.Parse(bytes)!;
+        Assert.True(zfg.IsDecoded);
+        Assert.Equal(("obvious exit", @"^\>\s+", true), (zfg.ExitKeyword, zfg.PromptPattern, zfg.PromptIsRegex));
+
+        string Exits(string line) => System.Text.RegularExpressions.Regex.Match(line, zfg.ExitPattern!) is { Success: true } m ? m.Groups[1].Value : "no match";
+        Assert.Equal("north, east and up", Exits("There are three obvious exits : north, east and up."));
+        Assert.Equal("out", Exits("There is one obvious exit : out"));
+        Assert.Equal("", Exits("There are no obvious exits."));
+        Assert.Equal("no match", Exits("The path leads north and east."));
+        Assert.Null(CmudMapperConfigFile.Parse(Zfg214("exit", ""))!.ExitPattern); // cMUD's default keyword
+    }
+
+    [Fact]
     public void Blank_truncated_and_unknown_zfg_files_are_reported_not_misread()
     {
         var blank = CmudMapperConfigFile.Parse([0xD3, .. new byte[60]])!; // the 2009 samples

@@ -5,6 +5,65 @@
              xmlns:c="using:AzMud.App.Controls"
              x:Class="AzMud.App.Views.NamedWindowView"
              x:DataType="vm:NamedWindowViewModel">
+  <UserControl.Styles>
+    <!-- The strip under a timer: 12 pixels high, an icon each. -->
+    <Style Selector="Button.timer">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="12" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Back" Background="Transparent" CornerRadius="2">
+            <PathIcon Name="Icon" Data="{TemplateBinding Tag}" Width="10" Height="10" Foreground="{DynamicResource SubtleForegroundBrush}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.timer:pointerover /template/ Border#Back">
+      <Setter Property="Background" Value="{DynamicResource ChromeBorderBrush}" />
+    </Style>
+    <Style Selector="Button.timer:pointerover /template/ PathIcon#Icon">
+      <Setter Property="Foreground" Value="{DynamicResource MudOutputForegroundBrush}" />
+    </Style>
+    <Style Selector="Button.timer:disabled">
+      <Setter Property="Opacity" Value="0.35" />
+    </Style>
+    <Style Selector="Border#TimersArea">
+      <Setter Property="MaxHeight" Value="240" />
+    </Style>
+    <Style Selector="Border#TimersArea.alone">
+      <Setter Property="Grid.RowSpan" Value="2" />
+      <Setter Property="MaxHeight" Value="Infinity" />
+    </Style>
+    <Style Selector="Border#TimersArea.fit ScrollViewer.timers">
+      <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style Selector="Border#TimersArea.fit c|TimersPanel">
+      <Setter Property="Fit" Value="True" />
+    </Style>
+    <Style Selector="Border#TimersArea.fit c|TimerFace">
+      <Setter Property="Fit" Value="True" />
+    </Style>
+    <Style Selector="DockPanel.timerRow">
+      <Setter Property="Margin" Value="4,3,14,3" />
+    </Style>
+    <Style Selector="Border#TimersArea.fit DockPanel.timerRow">
+      <Setter Property="Margin" Value="4,1" />
+    </Style>
+    <Style Selector="TextBlock.timerTime">
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.timerTime.paused">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <Style Selector="TextBlock.timerTime.done">
+      <Setter Property="Foreground" Value="{DynamicResource ToolbarActiveBrush}" />
+    </Style>
+  </UserControl.Styles>
   <!-- A named window (#WIN, #CAPTURE, MXP <DEST>): a dock tool showing its own output buffer, with cMUD's optional command
        line and status bar of its own (the window's right-click menu turns them on). -->
   <DockPanel>
@@ -19,11 +78,60 @@
     <Panel DockPanel.Dock="Bottom" x:Name="StatusArea" IsVisible="{Binding HasStatusBar}">
       <v:StatusStripView DataContext="{Binding Status}" />
     </Panel>
-    <c:MudOutputView x:Name="OutputView"
+    <Grid RowDefinitions="Auto,*">
+    <!-- The countdown timers that name this window (#COUNTDOWN, the toolbar's Timers button), above its text. Without text
+         they have the whole window, and unless it has a font size of its own they fill it, sharing its height. -->
+    <Border x:Name="TimersArea" Classes.alone="{Binding ShowsOnlyTimers}" Classes.fit="{Binding FitsTimers}" IsVisible="{Binding Timers.Count}" Background="{DynamicResource MudOutputBackgroundBrush}">
+      <TextElement.FontFamily>
+        <MultiBinding Converter="{x:Static v:NamedWindowView.FontConverter}">
+          <Binding Path="FontName" />
+          <Binding Path="Display.OutputFont" />
+        </MultiBinding>
+      </TextElement.FontFamily>
+      <TextElement.FontSize>
+        <MultiBinding Converter="{x:Static v:NamedWindowView.FontSizeConverter}">
+          <Binding Path="FontSize" />
+          <Binding Path="Display.OutputFontSize" />
+        </MultiBinding>
+      </TextElement.FontSize>
+      <Border.ContextMenu>
+        <ContextMenu>
+          <MenuItem Header="Timers…" Command="{Binding OpenTimersCommand}" />
+          <MenuItem Header="Window Options…" Command="{Binding OpenOptionsCommand}" />
+        </ContextMenu>
+      </Border.ContextMenu>
+      <ScrollViewer Classes="timers" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="TimerRows" ItemsSource="{Binding Timers}" Margin="4,2">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <c:TimersPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CountdownViewModel">
+              <DockPanel Classes="timerRow" VerticalAlignment="Center">
+                <StackPanel DockPanel.Dock="Bottom" Classes="timerStrip" Orientation="Horizontal" Spacing="2" Height="12" HorizontalAlignment="Left">
+                  <Button Classes="timer" Tag="{StaticResource TimerIconStart}" Command="{Binding StartCommand}" ToolTip.Tip="{Binding StartTip}" />
+                  <Button Classes="timer" Tag="{StaticResource TimerIconPause}" Command="{Binding PauseCommand}" ToolTip.Tip="Pause" />
+                  <Button Classes="timer" Tag="{StaticResource TimerIconStop}" Command="{Binding StopCommand}" ToolTip.Tip="Stop" />
+                  <Button Classes="timer" Tag="{StaticResource MapIconRefresh}" Command="{Binding ResetCommand}" ToolTip.Tip="Reset to the full time" />
+                  <Button Classes="timer" Tag="{StaticResource MapIconEdit}" Command="{Binding EditCommand}" ToolTip.Tip="Edit…" />
+                  <Button Classes="timer" Tag="{StaticResource TimerIconDelete}" Command="{Binding DeleteCommand}" ToolTip.Tip="Delete this timer" Margin="10,0,0,0" />
+                </StackPanel>
+                <c:TimerFace HorizontalAlignment="Left">
+                  <TextBlock Text="{Binding Name}" />
+                  <TextBlock Classes="timerTime" Classes.paused="{Binding IsPaused}" Classes.done="{Binding IsDone}" Text="{Binding TimeText}" />
+                  <TextBlock Classes="timerTime" Text="{Binding TimeShape}" Opacity="0" IsHitTestVisible="False" />
+                </c:TimerFace>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+    <c:MudOutputView x:Name="OutputView" Grid.Row="1" IsVisible="{Binding !ShowsOnlyTimers}"
                      Classes.noScroll="{Binding !IsScrolling}"
                      Buffer="{Binding Output}"
-                     FontFamily="{Binding Display.OutputFont}"
-                     FontSize="{Binding Display.OutputFontSize}"
                      SplitScrollback="False"
                      ShowTimestamps="{Binding ShowTimestamps}"
                      DeltaTimestamps="{Binding DeltaTimestamps}"
@@ -38,6 +146,20 @@
                      ImageSource="{Binding Images}"
                      AutoCopySelection="{Binding Display.AutoCopySelection}"
                      MenuProvider="{Binding}"
-                     LinkCommand="{Binding LinkCommand}" />
+                     LinkCommand="{Binding LinkCommand}">
+      <c:MudOutputView.FontFamily>
+        <MultiBinding Converter="{x:Static v:NamedWindowView.FontConverter}">
+          <Binding Path="FontName" />
+          <Binding Path="Display.OutputFont" />
+        </MultiBinding>
+      </c:MudOutputView.FontFamily>
+      <c:MudOutputView.FontSize>
+        <MultiBinding Converter="{x:Static v:NamedWindowView.FontSizeConverter}">
+          <Binding Path="FontSize" />
+          <Binding Path="Display.OutputFontSize" />
+        </MultiBinding>
+      </c:MudOutputView.FontSize>
+    </c:MudOutputView>
+    </Grid>
   </DockPanel>
 </UserControl>

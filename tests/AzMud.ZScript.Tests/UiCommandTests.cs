@@ -112,6 +112,16 @@ public sealed class UiCommandTests : ScriptTestBase, IDisposable
     }
 
     [Fact]
+    public void Capture_WithAWindowFirst_IgnoresTheRest()
+    {
+        // zMUD scripts write #CAPTURE Tells %line; its first argument is the window, not a number of lines.
+        var ui = UseUi();
+        Run("#TRIGGER {^(%w) tells you} {#CAPTURE Tells %line}");
+        Host.ReceiveLine("Fred tells you: hi");
+        Assert.Equal([("Tells", "Fred tells you: hi")], ui.WindowLines);
+    }
+
+    [Fact]
     public void ExecWin_RoutesToSessionsAndChildWindows()
     {
         var ui = UseUi();

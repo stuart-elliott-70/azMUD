@@ -272,7 +272,7 @@
       </StackPanel>
     </DataTemplate>
     <DataTemplate x:Key="GaugeNodeViewModel" x:DataType="vm:GaugeNodeViewModel">
-      <Grid Margin="12" ColumnDefinitions="100,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
+      <Grid Margin="12" ColumnDefinitions="100,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
         <TextBlock Classes="fieldLabel" Text="Value" />
         <TextBox Grid.Column="1" Classes="mono" Text="{Binding ValueExpression}" PlaceholderText="@hp" />
         <TextBlock Grid.Row="1" Classes="fieldLabel" Text="Maximum" />
@@ -281,6 +281,12 @@
         <TextBox Grid.Row="2" Grid.Column="1" Classes="mono" Text="{Binding LowExpression}" PlaceholderText="(optional) at or below this the low colour is used" />
         <TextBlock Grid.Row="3" Classes="fieldLabel" Text="Colour" />
         <TextBox Grid.Row="3" Grid.Column="1" Classes="mono" Text="{Binding Color}" Width="140" HorizontalAlignment="Left" PlaceholderText="#FF0000" />
+        <TextBlock Grid.Row="4" Classes="fieldLabel" Text="Width" />
+        <NumericUpDown Grid.Row="4" Grid.Column="1" Value="{Binding Width}" FormatString="0" Increment="1" Minimum="0" Maximum="2000" Width="140"
+                       HorizontalAlignment="Left" ToolTip.Tip="Pixels; 0 for the usual width" />
+        <TextBlock Grid.Row="5" Classes="fieldLabel" Text="Height" />
+        <NumericUpDown Grid.Row="5" Grid.Column="1" Value="{Binding Height}" FormatString="0" Increment="1" Minimum="0" Maximum="2000" Width="140"
+                       HorizontalAlignment="Left" ToolTip.Tip="Pixels; 0 for the usual height" />
       </Grid>
     </DataTemplate>
     <DataTemplate x:Key="StatusBarNodeViewModel" x:DataType="vm:StatusBarNodeViewModel">
@@ -463,6 +469,14 @@
           <TextBlock Classes="fieldLabel" Text="Top:" />
           <NumericUpDown Value="{Binding Top}" FormatString="0" Increment="1" Minimum="0" Maximum="10000" Width="100" Margin="0,0,0,4"
                          IsEnabled="{Binding !AutoPosition}" />
+        </WrapPanel>
+        <WrapPanel>
+          <TextBlock Classes="fieldLabel" Text="Width:" />
+          <NumericUpDown Name="ButtonWidthBox" Value="{Binding Width}" FormatString="0" Increment="1" Minimum="0" Maximum="2000" Width="100" Margin="0,0,14,4"
+                         ToolTip.Tip="Pixels; 0 fits the caption" />
+          <TextBlock Classes="fieldLabel" Text="Height:" />
+          <NumericUpDown Name="ButtonHeightBox" Value="{Binding Height}" FormatString="0" Increment="1" Minimum="0" Maximum="2000" Width="100" Margin="0,0,0,4"
+                         ToolTip.Tip="Pixels; 0 uses Preferences › User Interface › Buttons › Default button height" />
         </WrapPanel>
         <StackPanel Spacing="4" IsVisible="{Binding IsToggle}">
           <TextBlock Classes="fieldLabel" Text="Script when turned off" />

@@ -349,6 +349,7 @@ public class ToolHostWindow : HostWindow, IHostWindow, IRaisableWindow
         }
         // Not owned: it layers as any window (behind the main window when that is clicked); Stay on Top
         // (IsStayOnTop) keeps it in front of azMUD's windows.
+        if (Window is SessionDockWindow { OpensInactive: true }) ShowActivated = false;
         Show();
     }
 
@@ -465,6 +466,34 @@ public class ToolHostWindow : HostWindow, IHostWindow, IRaisableWindow
     {
         base.OnOpened(e);
         if (Window is { Title: { Length: > 0 } title }) Title = title;
+        KeepOnScreen();
+        if (Window is SessionDockWindow { OpensAtOutputCorner: true })
+        {
+            // The output has its place once the main window is laid out, and a new one when that is maximised at the start:
+            // follow it for a few seconds, unless the user takes the window meanwhile.
+            PlaceAtOutputCorner();
+            var ticks = 0;
+            Avalonia.Threading.DispatcherTimer.Run(() =>
+            {
+                PlaceAtOutputCorner();
+                return IsVisible && ++ticks < (_outputCorner is null ? 80 : 16);
+            }, TimeSpan.FromMilliseconds(250));
+        }
+    }
+
+    private (int X, int Y)? _outputCorner;
+
+    /// <summary>Puts the window two pixels off the top right corner of the output, when that has moved since the last time.</summary>
+    private void PlaceAtOutputCorner()
+    {
+        if (!IsVisible || Session?.Layout.OutputCorner?.Invoke() is not { } corner || corner == _outputCorner) return;
+        if (_outputCorner is not null && IsActive) return;
+        _outputCorner = corner;
+        var margin = (int)Math.Round(2 * RenderScaling);
+        // On Windows the frame has invisible edges at both sides: the content's right edge is what is seen.
+        var edge = FrameSize is { } frame ? Math.Max(0, (frame.Width - ClientSize.Width) / 2) : 0;
+        var width = (int)Math.Round((ClientSize.Width + edge) * RenderScaling);
+        Position = new PixelPoint(corner.X - margin - width, corner.Y + margin);
         KeepOnScreen();
     }
 

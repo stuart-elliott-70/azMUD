@@ -58,6 +58,12 @@ public sealed class MapExit : MapRecord
     /// <summary>Label drawn next to broken links (<c>Label</c>).</summary>
     public string Label { get => _label; set => Set(ref _label, value ?? ""); }
 
+    /// <summary>
+    /// Where the end of a link to another zone is drawn, from the centre of its <see cref="FromId"/> room (map units);
+    /// 0,0 for the usual place just outside the room (<c>X0</c>, <c>Y0</c>: always 0 in maps cMUD wrote, but for one row).
+    /// </summary>
+    public (int X, int Y) StubOffset => (_x0, _y0);
+
     public int X0 { get => _x0; set => Set(ref _x0, value); }
     public int Y0 { get => _y0; set => Set(ref _y0, value); }
     public int Z0 { get => _z0; set => Set(ref _z0, value); }

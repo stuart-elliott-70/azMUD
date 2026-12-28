@@ -216,6 +216,25 @@ internal static partial class CommandRegistrations
             return Flow.Normal;
         });
 
+        Reg("COUNTDOWN", Countdown);
+        // The same under names of their own (cMUD's #TIMER is the tick timer).
+        Reg("SETTIMER", c =>
+        {
+            if (Timers(c) is { } ui) SetTimer(c, ui, c.Text(0).Trim(), c.Text(1).Trim());
+            return Flow.Normal;
+        });
+        TimerButton("STARTTIMER", CountdownAction.Start);
+        TimerButton("PAUSETIMER", CountdownAction.Pause);
+        TimerButton("STOPTIMER", CountdownAction.Stop);
+        TimerButton("RESETTIMER", CountdownAction.Reset);
+        TimerButton("DELETETIMER", CountdownAction.Delete);
+
+        static void TimerButton(string command, CountdownAction action) => Reg(command, c =>
+        {
+            if (Timers(c) is { } ui) PressTimer(c, ui, string.Join(' ', Enumerable.Range(0, c.Count).Select(c.Text)).Trim(), action);
+            return Flow.Normal;
+        });
+
         // ------------------------------------------------------------------ cannot exist here
         const string wsh = "the Microsoft Script Control (Windows Script Host: VBScript, JScript) is a Windows-only ActiveX component; use #LUA or zScript";
         NotApplicable("SS", wsh);
@@ -224,6 +243,73 @@ internal static partial class CommandRegistrations
         NotApplicable("FTP", "not implemented in cMUD 3.34 either (its help says \"Not currently implemented in CMUD\")");
         NotApplicable("PLUGIN", "not implemented in cMUD 3.34 either (its help says \"Not currently implemented in CMUD\"); zMUD plugins were Windows DLL/COM objects");
         NotApplicable("TEST", "an undocumented internal cMUD developer command (no help article, no documented behaviour)");
+    }
+
+    /// <summary>
+    /// azMUD's #COUNTDOWN: a timer in a window. <c>#COUNTDOWN name duration [action] [window]</c> adds or changes one and
+    /// starts it; <c>#COUNTDOWN name start|pause|resume|stop|reset|delete</c> presses its button (start without the word);
+    /// without arguments it lists them.
+    /// </summary>
+    private static Flow Countdown(CommandContext c)
+    {
+        if (Timers(c) is not { Countdowns: { } timers } ui) return Flow.Normal;
+        var name = c.Text(0).Trim();
+        if (name.Length == 0)
+        {
+            if (timers.Count == 0) c.Echo("No timers.");
+            foreach (var t in timers)
+                c.Echo($"{t.Name}: {CountdownDuration.Format(t.Remaining)} {t.State.ToString().ToLowerInvariant()} (duration {t.Duration}, window {t.Window})");
+            return Flow.Normal;
+        }
+        var what = c.Text(1).Trim();
+        CountdownAction? action = what.ToLowerInvariant() switch
+        {
+            "" or "start" or "resume" => CountdownAction.Start,
+            "pause" => CountdownAction.Pause,
+            "stop" => CountdownAction.Stop,
+            "reset" => CountdownAction.Reset,
+            "delete" => CountdownAction.Delete,
+            _ => null,
+        };
+        if (action is { } press) PressTimer(c, ui, name, press);
+        else SetTimer(c, ui, name, what);
+        return Flow.Normal;
+    }
+
+    /// <summary>The session's window when it can show timers, or null (after a warning).</summary>
+    private static IClientUi? Timers(CommandContext c)
+    {
+        if (c.Ui is { Countdowns: not null } ui) return ui;
+        c.Warn("the session has no window to show timers in");
+        return null;
+    }
+
+    private static void PressTimer(CommandContext c, IClientUi ui, string name, CountdownAction action)
+    {
+        if (name.Length == 0) c.Error("give the timer's name");
+        else if (ui.Countdowns?.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)) != true) c.Error($"there is no timer \"{name}\"");
+        else if (!ui.ControlCountdown(name, action)) c.Error($"the duration of the timer \"{name}\" can't be read");
+    }
+
+    /// <summary>Adds or changes a timer and starts it: its duration, then the command's third and fourth arguments, the action and window.</summary>
+    private static void SetTimer(CommandContext c, IClientUi ui, string name, string time)
+    {
+        if (name.Length == 0)
+        {
+            c.Error("give the timer's name");
+            return;
+        }
+        // A time of day (5:30pm), a duration as written, or a sum of seconds (@minutes*60).
+        var duration = TimeSpan.Zero;
+        var isTimeOfDay = CountdownDuration.TryParseTimeOfDay(time, out _);
+        if (!isTimeOfDay && !CountdownDuration.TryParse(time, out duration)
+            && !(time.Length > 0 && CountdownDuration.TryParse(c.Engine.EvaluateExpression(time).AsString(), out duration)))
+        {
+            c.Error($"\"{time}\" is not a duration (120, 2:00, 00:02:00 or 2m) or a time of day (5:30pm or at 17:30)");
+            return;
+        }
+        var window = c.Text(3).Trim();
+        ui.StartCountdown(name, duration, c.HasValue(2) ? c.Stored(2) : null, window.Length > 0 ? window : null, isTimeOfDay ? time.Trim() : null);
     }
 
     /// <summary>Raises the <see cref="ZScriptEvents.Ui"/> fallback event (no user interface).</summary>
@@ -411,7 +497,12 @@ internal static partial class CommandRegistrations
     {
         string window;
         var count = 1;
-        if (c.HasValue(1))
+        if (c.HasValue(1) && !c.Expr(0).IsNumeric)
+        {
+            // #CAPTURE Tells %line: the first argument is not a number of lines, so it is the window, and zMUD ignored the rest.
+            window = c.Text(0).Trim();
+        }
+        else if (c.HasValue(1))
         {
             window = c.Text(1).Trim();
             count = (int)c.Expr(0).AsInteger();

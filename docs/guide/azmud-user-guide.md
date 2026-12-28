@@ -15,10 +15,11 @@ Where to start:
 - [Importing from cMUD and zMUD](Importing from cMUD and zMUD): bring your sessions, packages and maps over.
 - [The command line](The command line): what you can type, and the keys it understands.
 - [The mapper](The mapper): the automapper and speedwalking.
+- [Timers](Timers): countdowns on the screen, for spells, cooldowns and anything else that takes time.
 - [Differences from cMUD](Differences from cMUD): what works differently, and what azMUD does not have.
 
 The zScript reference is in the same window: search for a command (`#ALIAS`), a function (`%len`) or a word. The help
-window's Back and Forward buttons (⌘[ and ⌘] on macOS, Alt+Left and Alt+Right elsewhere) go through the topics you have
+window's Back and Forward buttons (Alt+Left and Alt+Right; ⌘[ and ⌘] on a Mac) go through the topics you have
 read.
 
 ## Getting started
@@ -86,8 +87,8 @@ speedwalks (`.3n2e`) and `;` between commands work as in cMUD. A line that start
 
 Keys:
 
-- **Enter** sends; **Shift+Enter** starts a new line; **⌘⇧↩** (Ctrl+Shift+Enter) opens the command editor.
-- **Up** and **Down** go through the command history; **⌘Up** and **⌘Down** (Ctrl elsewhere) find the commands that
+- **Enter** sends; **Shift+Enter** starts a new line; **Ctrl+Shift+Enter** (⌘⇧↩ on a Mac) opens the command editor.
+- **Up** and **Down** go through the command history; **Ctrl+Up** and **Ctrl+Down** (⌘ on a Mac) find the commands that
   start with what you typed; **Alt+Down** keeps the line in the history without sending it.
 - **Tab** completes a word from the tab-completion words and the MUD's output; **Shift+Tab** from the output only.
 - **Esc** clears the line and stops running scripts.
@@ -114,13 +115,108 @@ New Configuration… walks you through it.
 See `#WALK`, `#TELEPORT` and `%roomvnum` in the reference, and the Mapper Reference (Help › Mapper Reference) for the
 mapper's commands and functions.
 
+## Timers
+
+A timer counts down in a window of its own and can run commands when it reaches zero: how long a spell still lasts, when
+a skill is ready again, when a shop restocks. Make one with the toolbar's **Timers** button or with `#SETTIMER`, by hand
+or from a trigger.
+
+**Make a timer by hand**
+
+1. Click **Timers** on the toolbar (or Tools › Timers…).
+2. Type a **Name** and a **Duration**. All of these are two minutes: `120`, `2:00`, `00:02:00`, `2m`. A variable such as `@ShieldTime` works too; it is read each time the timer starts. To count down to a time on the clock, type it with am or pm (`5:30pm`, `5pm`) or with `at` (`at 17:30`): the timer works out how long that is, and takes tomorrow's if today's has passed. `17:30` on its own is 17 minutes 30 seconds.
+3. In **When done**, type the commands to run at zero, for example `#ECHO Shield is down.` Leave it empty for a timer that only shows.
+4. **Window** is where the timer is shown: `Timers`, or the name of any other window.
+5. Click **Save**, or **Save and Start**.
+
+**The buttons under a timer**
+
+- **Start** starts it, or goes on with a paused one.
+- **Pause** holds it where it is.
+- **Stop** goes back to the full time and waits. The commands do not run.
+- **Reset** goes back to the full time. A running timer keeps running.
+- **Edit** (the pencil) opens it in the timers editor.
+- **Delete** (the bin) removes it.
+
+**The Timers window**
+
+The window opens at the top right of the output and stays in front. Move it, resize it, or dock it like any other panel;
+it opens again where you left it. Layout › Panels and Layout › Float Panel list it, also while it is closed. The timers
+fill the window: one has all of it, two have half each, and so on. To choose the font or a fixed size yourself, use the
+timers editor, or right-click the window and choose **Window Options…**. Clear the size to have them fill the window again.
+
+**Commands**
+
+Every button has a command, so triggers, aliases, macros and buttons can do the same:
+
+- `#SETTIMER` makes a timer, or changes the one of that name, and starts it.
+- `#STARTTIMER` starts it, or goes on with a paused one.
+- `#PAUSETIMER` holds it.
+- `#STOPTIMER` goes back to the full time and waits.
+- `#RESETTIMER` goes back to the full time and keeps running if it was.
+- `#DELETETIMER` removes it.
+- `#COUNTDOWN` does all of these in one command, and alone it lists the timers.
+- `%countdown` gives the seconds left, and can set them.
+
+**Examples**
+
+A two minute timer that says when it is over:
+
+```
+#SETTIMER Shield 120 {#ECHO Shield is down.}
+```
+
+Start it when the spell is cast, and remove it if the shield breaks early:
+
+```
+#TRIGGER {^A shimmering shield surrounds you} {#SETTIMER {Shield} {00:02:00} {#ECHO Shield is down.}}
+#TRIGGER {^Your shield shatters} {#DELETETIMER Shield}
+```
+
+Cast again by itself when the time is up:
+
+```
+#SETTIMER {Shield} {2m} {cast shield}
+```
+
+Do something only while a timer runs, or say how long is left:
+
+```
+#ALIAS bash {#IF (%countdown(Bash) > 0) {#ECHO Bash is ready in %countdown(Bash) seconds.} {~bash;#SETTIMER Bash 30}}
+```
+
+Keep the length in a variable, to change it in one place:
+
+```
+#VAR ShieldTime 2:30
+#SETTIMER Shield @ShieldTime
+```
+
+Give a running timer another 30 seconds:
+
+```
+#CALL %countdown(Shield, %eval(%countdown(Shield) + 30))
+```
+
+Show a timer at the top of your chat window instead:
+
+```
+#SETTIMER {Food} {30m} {eat bread} {Chat}
+```
+
+**Good to know**
+
+- Put a name with spaces in braces: `#PAUSETIMER {Ice Shield}`.
+- Each session keeps its own timers. A running one goes on while azMUD is closed. If it ends meanwhile it shows Done, and its commands do not run.
+- `#TIMER` is something else: the tick timer, which counts down to the MUD's tick. For a repeating job, or one at a fixed time of day, use `#ALARM`.
+
 ## Packages and the package editor
 
-View › All Settings (⇧⌘E) opens the package editor: every alias, trigger, variable, macro, button and the rest, in their
+View › All Settings (Ctrl+Shift+E; ⇧⌘E on a Mac) opens the package editor: every alias, trigger, variable, macro, button and the rest, in their
 class folders. As in cMUD, a setting's changes are a draft until you click **Save**; Undo and Redo go through your edits.
 
 - The Pattern Wizard builds a trigger from a line of the MUD's output; the Trigger Tester tries a pattern on text.
-- ⌘-click (Ctrl-click) a name in a script to go to its setting; Back and Forward return.
+- Ctrl+click (⌘-click on a Mac) a name in a script to go to its setting; Back and Forward return.
 - Packages (`.pkg` files) are settings shared between sessions: load, create and unload them in the editor. azMUD keeps
   its own package library in `~/.azMUD/packages`.
 
@@ -163,7 +259,7 @@ how long a silent Claude is given before it is stopped.
 
 ## Preferences
 
-azMUD's Preferences (⌘, on a Mac; Options › General… elsewhere) follow cMUD's: the same categories and pages, the same
+azMUD's Preferences (Options › General…; ⌘, on a Mac) follow cMUD's: the same categories and pages, the same
 names, and cMUD's `%pref` IDs for scripts. Each preference has an "All sessions" value, and a session can have its own
 (Options › Session Properties…). A search box finds a preference by name. Nothing changes until you click OK or Apply;
 Cancel throws the changes away.

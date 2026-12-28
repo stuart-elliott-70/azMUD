@@ -342,7 +342,7 @@ public static class SessionFolders
     }
 }
 
-public static class PlatformInfo
+public static partial class PlatformInfo
 {
     public static bool IsMacOS { get; } = OperatingSystem.IsMacOS();
     public static bool IsWindows { get; } = OperatingSystem.IsWindows();
@@ -357,4 +357,34 @@ public static class PlatformInfo
 
     /// <summary>Label of the primary shortcut modifier (for tooltips and menus).</summary>
     public static string CommandKeyLabel { get; } = IsMacOS ? "⌘" : "Ctrl+";
+
+    /// <summary>
+    /// A text whose shortcuts are written with the Mac's key signs (⌃⌥⇧⌘↩), as this platform names them: "Save (⇧⌘S)" is
+    /// "Save (Ctrl+Shift+S)" on Windows and Linux.
+    /// </summary>
+    public static string Keys(string text) => Keys(text, IsMacOS);
+
+    internal static string Keys(string text, bool mac) => mac ? text : MacKeys().Replace(text, m =>
+    {
+        if (m.Value == "↩") return "Enter";
+        var signs = m.Groups["signs"].Value;
+        return (signs.Contains('⌘') || signs.Contains('⌃') ? "Ctrl+" : "") + (signs.Contains('⌥') ? "Alt+" : "") + (signs.Contains('⇧') ? "Shift+" : "");
+    });
+
+    [System.Text.RegularExpressions.GeneratedRegex("(?<signs>[⌃⌥⇧⌘]+)[-+]?|↩")]
+    private static partial System.Text.RegularExpressions.Regex MacKeys();
+}
+
+/// <summary>In XAML: <c>ToolTip.Tip="{svc:Keys 'Save (⌘S)'}"</c>, the text with this platform's names for the keys (<see cref="PlatformInfo.Keys(string)"/>).</summary>
+public sealed class KeysExtension(string text)
+{
+    public string ProvideValue() => PlatformInfo.Keys(text);
+}
+
+/// <summary>In XAML: one text on a Mac, another elsewhere.</summary>
+public sealed class PerPlatformExtension
+{
+    public string Mac { get; set; } = "";
+    public string Other { get; set; } = "";
+    public string ProvideValue() => PlatformInfo.IsMacOS ? Mac : Other;
 }

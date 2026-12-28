@@ -230,6 +230,12 @@ public interface IMapService
     /// <summary>Sets the current location; <paramref name="clearQueue"/> false keeps the direction queue (<c>#TELEPORT room noclear</c>).</summary>
     bool SetCurrentRoom(int id, bool clearQueue) => SetCurrentRoom(id);
 
+    /// <summary>
+    /// The next <paramref name="count"/> rooms the MUD sends are not used to place the marker, until the next move: a Fast
+    /// walk has already moved it to its last room, and the rooms passed on the way still arrive.
+    /// </summary>
+    void IgnoreRoomInfo(int count) { }
+
     // ------------------------------------------------------------------ filters and queries
 
     /// <summary>

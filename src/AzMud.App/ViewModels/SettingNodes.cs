@@ -1354,6 +1354,22 @@ public sealed class ButtonNodeViewModel(Button model, SettingsEditorViewModel ow
         set => SetExtension("button.top", Pixels(value));
     }
 
+    /// <summary>The width in pixels, or 0 to fit the caption (cMUD's Auto Size).</summary>
+    public decimal? Width
+    {
+        get => (decimal)ButtonAppearance.FixedSize(M).Width;
+        set => Set<Button, double>(m => ButtonAppearance.FixedSize(m).Width,
+            (m, v) => ButtonAppearance.SetFixedSize(m, v, ButtonAppearance.FixedSize(m).Height), (double)Math.Clamp(value ?? 0, 0, 2000));
+    }
+
+    /// <summary>The height in pixels, or 0 for the default button height.</summary>
+    public decimal? Height
+    {
+        get => (decimal)ButtonAppearance.FixedSize(M).Height;
+        set => Set<Button, double>(m => ButtonAppearance.FixedSize(m).Height,
+            (m, v) => ButtonAppearance.SetFixedSize(m, ButtonAppearance.FixedSize(m).Width, v), (double)Math.Clamp(value ?? 0, 0, 2000));
+    }
+
     private static string Pixels(decimal? value) =>
         ((int)Math.Clamp(value ?? 0, 0, 10000)).ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
@@ -1536,6 +1552,22 @@ public sealed class GaugeNodeViewModel(Gauge model, SettingsEditorViewModel owne
     {
         get => M.Color;
         set => Set<Gauge, string?>(m => m.Color, (m, v) => m.Color = v, string.IsNullOrEmpty(value) ? null : value);
+    }
+
+    /// <summary>The width in pixels, or 0 to fit the caption (cMUD's Auto Size).</summary>
+    public decimal? Width
+    {
+        get => (decimal)ButtonAppearance.FixedSize(M).Width;
+        set => Set<Gauge, double>(m => ButtonAppearance.FixedSize(m).Width,
+            (m, v) => ButtonAppearance.SetFixedSize(m, v, ButtonAppearance.FixedSize(m).Height), (double)Math.Clamp(value ?? 0, 0, 2000));
+    }
+
+    /// <summary>The height in pixels, or 0 for the default button height.</summary>
+    public decimal? Height
+    {
+        get => (decimal)ButtonAppearance.FixedSize(M).Height;
+        set => Set<Gauge, double>(m => ButtonAppearance.FixedSize(m).Height,
+            (m, v) => ButtonAppearance.SetFixedSize(m, ButtonAppearance.FixedSize(m).Width, v), (double)Math.Clamp(value ?? 0, 0, 2000));
     }
 }
 

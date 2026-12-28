@@ -37,6 +37,22 @@ public sealed class ZMudMudFileTests
     }
 
     [Fact]
+    public void A_regex_trigger_and_a_gauge_keep_their_options()
+    {
+        var r = Import(new ZMudFixture()
+            .Class("Fight")
+            .Trigger(@"^Health (\d+)$", "#VAR hp %1", regex: true)
+            .Trigger("You are (%w)", "look")
+            .Gauge("@hp/@maxhp", "@hp", "@maxhp", "5", id: "HPgauge", panel: 2, color: 12, lowColor: 4, cls: "Fight"));
+        Assert.Equal(TriggerPatternType.Regex, One<Trigger>(r, t => t.Script.StartsWith("#VAR")).PatternType);
+        Assert.Equal(TriggerPatternType.ZMud, One<Trigger>(r, t => t.Script == "look").PatternType);
+        var gauge = One<Gauge>(r);
+        Assert.Equal(("@hp/@maxhp", "@hp", "@maxhp", "5", "12"),
+            (gauge.Caption, gauge.ValueExpression, gauge.MaxExpression, gauge.LowExpression, gauge.Color));
+        Assert.Equal("Fight", gauge.Parent!.Name);
+    }
+
+    [Fact]
     public void An_unreadable_mud_file_says_so()
     {
         var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"azmud-{Guid.NewGuid():N}.mud");

@@ -61,6 +61,8 @@ public sealed class CmudImportService(Func<Profile, string>? sessionFolder = nul
                 summary += $"; the map {Path.GetFileName(map)} could not be copied ({ex.Message}) and is used in place";
             }
         }
+        if (!hadMap && result.Format == SettingsFormat.ZMudSettings && AzMud.App.Mapping.ZMudMapSetup.FindMap(path) is { } zmudMap)
+            summary += "; " + ImportMap(zmudMap, target, inPlace: false).TrimEnd('.');
         CopyIcon(target, folder);
         if (result.CompatibilityReport is { IsEmpty: false } report)
             summary += $"; converted from zMUD ({report.Converted.Count()} conversions, {report.Warnings.Count()} to check)";
@@ -74,25 +76,32 @@ public sealed class CmudImportService(Func<Profile, string>? sessionFolder = nul
     /// Import Map: copies the map into the session folder and points the profile at the copy, or with
     /// <paramref name="inPlace"/> uses the original file (the profile keeps its absolute path).
     /// </summary>
-    public Task<string> ImportMapAsync(string path, Profile target, bool inPlace) => Task.Run(() =>
+    public Task<string> ImportMapAsync(string path, Profile target, bool inPlace) => Task.Run(() => ImportMap(path, target, inPlace));
+
+    private string ImportMap(string path, Profile target, bool inPlace)
     {
         var full = Path.GetFullPath(path);
         var folder = _sessionFolder(target);
-        if (inPlace || AppPaths.IsInside(full, folder))
+        var convert = AzMud.Mapper.Storage.ZMudMapImporter.IsZMudMap(full);
+        if (!convert && (inPlace || AppPaths.IsInside(full, folder)))
         {
             target.MapFile = full;
             return $"Map {Path.GetFileName(full)} attached to {target.Name} (the original file is used in place).";
         }
         try
         {
-            target.MapFile = AzMud.App.Mapping.SessionMaps.CopyIntoSession(full, folder);
+            var copy = AzMud.App.Mapping.SessionMaps.CopyIntoSession(full, folder);
+            if (convert)
+                AzMud.App.Mapping.ZMudMapSetup.SettingsFor(full, AzMud.Mapper.Model.MapDatabase.Load(copy),
+                    AzMud.Mapper.Services.MapperSettings.Load(target.Options)).Save(target.Options);
+            target.MapFile = copy;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException)
         {
-            return $"Map import failed: could not copy {Path.GetFileName(full)} into the session folder: {ex.Message}";
+            return $"Map import failed: could not {(convert ? "convert" : "copy")} {Path.GetFileName(full)} into the session folder: {ex.Message}";
         }
-        return $"Map {Path.GetFileName(full)} copied into {target.Name}'s session folder ({target.MapFile}); the original is not changed.";
-    });
+        return $"Map {Path.GetFileName(full)} {(convert ? "converted from zMUD" : "copied")} into {target.Name}'s session folder ({target.MapFile}); the original is not changed.";
+    }
 
     /// <summary>
     /// Copies a package into the shared library (<c>~/.azMUD/packages/&lt;name&gt;/</c>) and adds it to

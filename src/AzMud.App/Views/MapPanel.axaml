@@ -3,6 +3,7 @@
              xmlns:vm="using:AzMud.App.ViewModels"
              xmlns:m="using:AzMud.Mapper.UI"
              xmlns:mm="using:AzMud.Mapper.Model"
+             xmlns:v="using:AzMud.App.Views"
              x:Class="AzMud.App.Views.MapPanel"
              x:DataType="vm:MapperViewModel">
   <!-- The mapper, laid out as cMUD's AutoMapper window: its menu bar, the main toolbar, the zone row, the Draw toolbar (while
@@ -76,8 +77,8 @@
         <MenuItem Header="Zoom Out" Command="{Binding ZoomOutCommand}" IsEnabled="{Binding HasMap}" />
         <MenuItem Header="Normal Size" Command="{Binding NormalSizeCommand}" IsEnabled="{Binding HasMap}" />
         <Separator />
-        <MenuItem Header="Center on Selected Room" Command="{Binding CenterOnSelectedCommand}" InputGesture="Ctrl+Q" IsEnabled="{Binding HasMap}" />
-        <MenuItem Header="Center on Current Room" Command="{Binding CenterOnMeCommand}" InputGesture="Ctrl+W" IsEnabled="{Binding HasMap}" />
+        <MenuItem Header="Centre on Selected Room" Command="{Binding CenterOnSelectedCommand}" InputGesture="Ctrl+Q" IsEnabled="{Binding HasMap}" />
+        <MenuItem Header="Centre on Current Room" Command="{Binding CenterOnMeCommand}" InputGesture="Ctrl+W" IsEnabled="{Binding HasMap}" />
         <Separator />
         <MenuItem Header="Spreadsheet View…" Command="{Binding ShowSpreadsheetCommand}" IsEnabled="{Binding HasMap}" />
         <!-- cMUD 3's Room Properties docked (below the map, as the help suggests): the current room and the compass. -->
@@ -91,6 +92,7 @@
         <MenuItem Header="New Zone…" Command="{Binding NewZoneCommand}" IsEnabled="{Binding CanEditMap}" ToolTip.Tip="{Binding EditLockTip}" ToolTip.ShowOnDisabled="True" />
         <Separator />
         <MenuItem Header="Rename…" Command="{Binding RenameZoneCommand}" IsEnabled="{Binding CanEditMap}" ToolTip.Tip="{Binding EditLockTip}" ToolTip.ShowOnDisabled="True" />
+        <MenuItem Header="Move Zone…" Command="{Binding MoveZoneCommand}" IsEnabled="{Binding CanEditMap}" ToolTip.Tip="{Binding EditLockTip}" ToolTip.ShowOnDisabled="True" />
         <MenuItem Header="Delete Zone…" Command="{Binding DeleteZoneCommand}" IsEnabled="{Binding CanEditMap}" ToolTip.Tip="{Binding EditLockTip}" ToolTip.ShowOnDisabled="True" />
         <Separator />
         <MenuItem Header="Zone Script…" Command="{Binding EditZoneScriptOfViewCommand}" IsEnabled="{Binding HasMap}" />
@@ -248,11 +250,26 @@
             <PathIcon Data="{StaticResource MapIconMore}" />
           </Button>
         </StackPanel>
-        <ComboBox x:Name="ZonePicker" Classes="mapCombo" ItemsSource="{Binding Zones}" SelectedItem="{Binding SelectedZone}"
+        <ComboBox x:Name="ZonePicker" Classes="mapCombo" ItemsSource="{Binding ZoneItems}" SelectedItem="{Binding SelectedZoneItem}"
                   HorizontalAlignment="Stretch" ToolTip.Tip="{Binding ZoneTip}">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="mm:MapZone">
+          <ComboBox.Styles>
+            <!-- The rows have no space between them, so the lines of a nested list are unbroken. -->
+            <Style Selector="ComboBoxItem">
+              <Setter Property="Padding" Value="11,0" />
+              <Setter Property="MinHeight" Value="0" />
+            </Style>
+          </ComboBox.Styles>
+          <ComboBox.SelectionBoxItemTemplate>
+            <DataTemplate x:DataType="vm:ZoneListItem">
               <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.SelectionBoxItemTemplate>
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ZoneListItem">
+              <DockPanel Height="{Binding RowHeight}">
+                <v:TreeGuides DockPanel.Dock="Left" Guides="{Binding Guides}" />
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </DockPanel>
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
@@ -385,11 +402,17 @@
             </Panel>
             <ListBox x:Name="ZoneList" Classes="mapPaneList" ItemsSource="{Binding ZoneItems}" SelectedItem="{Binding SelectedZoneItem}"
                      IsVisible="{Binding IsZonesTab}">
+              <ListBox.Styles>
+                <Style Selector="ListBox.mapPaneList ListBoxItem">
+                  <Setter Property="Padding" Value="10,0" />
+                </Style>
+              </ListBox.Styles>
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:ZoneListItem">
-                  <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Classes="detail" Text="{Binding Detail}" Margin="6,0,0,0" />
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <DockPanel Height="22">
+                    <v:TreeGuides DockPanel.Dock="Left" Guides="{Binding Guides}" />
+                    <TextBlock DockPanel.Dock="Right" Classes="detail" Text="{Binding Detail}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   </DockPanel>
                 </DataTemplate>
               </ListBox.ItemTemplate>

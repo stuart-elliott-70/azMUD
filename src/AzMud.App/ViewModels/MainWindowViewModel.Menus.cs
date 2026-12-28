@@ -251,6 +251,9 @@ public sealed partial class MainWindowViewModel
     private void ShowStatusWindow() => _active.ShowStatusWindow();
 
     [RelayCommand]
+    private void ShowTimers() => _active.EditTimer(null);
+
+    [RelayCommand]
     private void ShowRoomPane() => _active.ShowRoomPane();
 
     /// <summary>Tools › Claude Assistant: the active tab's Claude pane, the keyboard in its message box.</summary>
@@ -280,6 +283,12 @@ public sealed partial class MainWindowViewModel
     [RelayCommand]
     private void ToggleLockLayout() => Prefs.Set("LockLayout", null, PreferenceValues.Bool(!IsLayoutLocked));
 
+    /// <summary>Layout › Button Bar Headers: the button bars and the status line have a header to drag them by.</summary>
+    public bool ShowButtonBarHeaders => Prefs.GetBool("ButtonBarHeaders", null);
+
+    [RelayCommand]
+    private void ToggleButtonBarHeaders() => Prefs.Set("ButtonBarHeaders", null, PreferenceValues.Bool(!ShowButtonBarHeaders));
+
     /// <summary>
     /// Layout › Lock Buttons (cMUD's "toggle the Lock Buttons option in Layout menu" to drag buttons): on, a click runs a
     /// button; off, every tab's buttons are dragged to a place on a bar or over the output instead. Locked whenever azMUD
@@ -305,8 +314,13 @@ public sealed partial class MainWindowViewModel
 
     private void ApplyLayoutPreferences()
     {
-        foreach (var tab in Sessions) tab.Layout.IsLocked = IsLayoutLocked;
+        foreach (var tab in Sessions)
+        {
+            tab.Layout.IsLocked = IsLayoutLocked;
+            tab.Layout.ShowStripHeaders = ShowButtonBarHeaders;
+        }
         OnPropertyChanged(nameof(IsLayoutLocked));
+        OnPropertyChanged(nameof(ShowButtonBarHeaders));
         OnPropertyChanged(nameof(AutoSaveLayout));
         OnPropertyChanged(nameof(ShowToolbar));
         OnPropertyChanged(nameof(ThemeName));

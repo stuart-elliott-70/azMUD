@@ -23,7 +23,7 @@ client session gets both script engines (see *Scripting* below).
 | --- | --- |
 | `Session/` | `IMudSession` (UI-facing session adapter), `ISessionFactory`, `ClientMudSession` + `ClientSessionFactory` (real AzMud.Client sessions), `AutoLog` + `AutoLogDetector` (cMUD's AutoLog class and login detection), `AvaloniaScriptDispatcher` (UI thread = script thread), `LoopbackMud` (in-process scripted GMCP MUD + matching map, for `--loopback`, tests and the tour), `DemoSession` (fake MUD) + `DemoAnsi` |
 | `Sound/` | `ISoundPlayer` / `ISoundPlayback` with `MacSoundPlayer` (`afplay`, `NSBeep`), `WindowsSoundPlayer` (winmm MCI, `MessageBeep`), `LinuxSoundPlayer` (`ffplay`/`paplay`/`pw-play`/`aplay`) and `NullSoundPlayer`; `SoundManager` (MSP/MXP rules, #PLAY, #BEEP, #MEDIA, downloads); `SoundList` (cMUD's MSP Sounds list) |
-| `Spelling/` | `ISpellChecker` with `MacSpellChecker` (`NSSpellChecker` through the Objective-C runtime) and `HunspellSpellChecker` (WeCantSpell.Hunspell, the bundled en_US dictionary in `Dictionaries/`, SCOWL's permissive licence beside it); `CommandLineSpelling` (cMUD's command-line rules and Auto Correct); `AutoCorrectList` (the auto-correct list and its defaults); `ScriptSpellingRenderer` (the script editor's underlines) |
+| `Spelling/` | `ISpellChecker` with `MacSpellChecker` (`NSSpellChecker` through the Objective-C runtime) and `HunspellSpellChecker` (WeCantSpell.Hunspell, the bundled en_GB dictionary in `Dictionaries/`, SCOWL's permissive licence beside it); `CommandLineSpelling` (cMUD's command-line rules and Auto Correct); `AutoCorrectList` (the auto-correct list and its defaults); `ScriptSpellingRenderer` (the script editor's underlines) |
 | `Preferences/` | the preferences registry: `PreferenceDefinition` (id, category, page, kind, default, scope, storage, target, timing), `PreferenceCatalog` (every preference, under cMUD's `%pref` IDs), `PreferenceService` (values, the session → All sessions → default fallback, change notification, `%pref`, profile migration), `ColorSchemes` (`ColorScheme`, `ColorSchemeLibrary`: the built-in and saved colour schemes), `PreferenceSecrets` (secret preferences in the credential store: the proxy passwords), `ConnectionPreferences` (the proxy preferences as the client's `ProxySettings`); see *Preferences* |
 | `Scripting/` | `SessionScripting` (a session's zScript + Lua engines, per-profile folders), `ZScriptBridge` (Lua's `IZScriptBridge` over `ZScriptEngine`), `ScriptAssistance` (the script editor's code completion, hints and F1 topic; + `ScriptLinks.cs`: the links from names to settings), `ScriptText` (code and string/comment masks, foldable blocks, indentation guides, brace matching), `ScriptFormatter` (Reformat script, with `ScriptFormatOptions`: cMUD's `pp…` preferences) |
 | `Mapping/` | `SessionMapper`: one session ↔ its map (open/create/save, GMCP/MXP/text room data, failure messages, movement, mapper events, Fast/Safe/Slow walking, per-profile `MapperSettings`) |
@@ -276,7 +276,7 @@ which is already a real dialog here.
     status bar's tracked location; Room Name, the current room in the status bar; Zone, the zone row; hidden ones are
     kept per session in `azmud.mapper.toolbars`), Grid ▸ (Grid, Snap to Grid: the map's `ShowGrid` and `Snap`), Show
     Panels (the nearby pane), Drag to Select Rooms (`DragSelect`: off, a drag on empty space
-    in edit mode scrolls the map), Zoom In, Zoom Out, Normal Size (100%), Center on Selected Room, Center on Current
+    in edit mode scrolls the map), Zoom In, Zoom Out, Normal Size (100%), Centre on Selected Room, Centre on Current
     Room, Spreadsheet View… (the rooms of the zone, or of every zone, sorted by any column and filtered; double-click a
     room for Room Properties, Show on Map centres it; in Map mode or with Edit map on, the vnum, name, short name,
     level and position cells are edited as drafts that Save Changes writes as one undo step, Revert drops, and closing
@@ -331,7 +331,7 @@ which is already a real dialog here.
   description and fill colour; removing one makes its rooms type 0 (`RoomKindsViewModel`). Keyboard Creation has no keys for up and down (cMUD's help does
   not say which it uses). The map's `.ini` preferences one session applies reach the other sessions sharing the map at
   once;
-* the **room menu** (right-click a room) is cMUD's, in its order: Set Current Position, Center; Cut, Copy, Paste;
+* the **room menu** (right-click a room) is cMUD's, in its order: Set Current Position, Centre; Cut, Copy, Paste;
   Speedwalk to room, Save path to room (a `#PATH`), Highlight path; Add to favorites, Set portal, Merge rooms, Execute
   Room Script, Delete Room; Label ▸ (None, the eight sides, Middle); azMUD's editing items in an Edit submenu
   (Colour, Kind, Link from, Unlink, Move to Zone, Move…, the **No Portal**, **No Recall** and **Maze** check items, Edit
@@ -682,7 +682,7 @@ words; `SpellCommands`, `SpellFunctions`, `SpellVars` and `SpellAliases` check t
 `IgnoreFirst` skips the first word; a password is never checked) and draws a wavy underline in its adorner layer; a
 right-click on a marked word offers the suggestions, Learn (the personal dictionary: macOS's own, or `~/.azMUD/
 dictionary.txt` with Hunspell) and Ignore. The checker is macOS's `NSSpellChecker` (`MacSpellChecker`, P/Invoke to the
-Objective-C runtime: the user's languages and learned words), elsewhere Hunspell with the bundled en_US dictionary
+Objective-C runtime: the user's languages and learned words), elsewhere Hunspell with the bundled en_GB dictionary
 (`HunspellSpellChecker`, embedded; loaded when first needed). `SpellCheckEditor` (off by default) underlines misspelled
 words in the script editor's quoted text and comments (`ScriptSpellingRenderer`, an AvaloniaEdit background renderer).
 Auto Correct (`AutoCorrect`, off by default as in cMUD) replaces a word of the auto-correct list as the space or
@@ -1979,6 +1979,7 @@ Each line of a command file is one of these:
 | `@@text` | types `@text`, a line that starts with `@` (a variable) |
 | `@password` | types dots and sends `AZMUD_DEV_PASSWORD` (never logged) |
 | `@connect name host port [mapfile]` | opens a session |
+| `@import file` | File › Import from zMUD or cMUD for that file |
 | `@mapper on\|off` | the map panel (Tools › AutoMapper) |
 | `@record on [fps]\|off` | window recording, 4 frames per second by default |
 | `@shot name` | a screenshot |

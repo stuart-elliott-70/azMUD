@@ -378,7 +378,7 @@ public sealed partial class PreferenceCatalog
             AppStorage = AppSlot.Value("AutoCopySelection"),
             Target = PreferenceTarget.Output,
             Help = "Selecting text in a session's output (or a window's) copies it as you let go of the mouse, as cMUD does. " +
-                   "Off: copy with ⌘C or the right-click menu.",
+                   PlatformInfo.Keys("Off: copy with ⌘C or the right-click menu."),
             Keywords = "copy clipboard selection highlight",
         });
         l.Add(new("ThemeName", "User Interface", "Window options", "Theme", PreferenceKind.Choice, "Dark")
@@ -855,9 +855,11 @@ public sealed partial class PreferenceCatalog
             IsCmud = true,
             AppStorage = AppSlot.Value("MacroOverride"),
             Target = PreferenceTarget.App,
-            Help = "A menu shortcut on a key the session has a macro on is given to the macro (the menu item keeps working from the menu). " +
-                   "Keys macOS itself reserves (Mission Control's ⌃↑ ⌃↓ ⌃← ⌃→, F11, the media keys) never reach any app: free them in " +
-                   "System Settings › Keyboard › Keyboard Shortcuts.",
+            Help = "A menu shortcut on a key the session has a macro on is given to the macro (the menu item keeps working from the menu)." +
+                   (PlatformInfo.IsMacOS
+                       ? " Keys macOS itself reserves (Mission Control's ⌃↑ ⌃↓ ⌃← ⌃→, F11, the media keys) never reach any app: free them in " +
+                         "System Settings › Keyboard › Keyboard Shortcuts."
+                       : ""),
             Keywords = "macro key shortcut menu",
         });
         l.Add(new("SmartCom", "User Interface", "Command line", "Smart command line", PreferenceKind.Bool, "1")
@@ -974,8 +976,8 @@ public sealed partial class PreferenceCatalog
             AppStorage = AppSlot.Value("CtrlAlt"),
             ProfileStorage = ProfileSlot.Option(Pref("CtrlAlt")),
             Target = PreferenceTarget.CommandLine,
-            Help = "Ctrl+Alt+key sends the control code of Ctrl+key to the MUD at once (Ctrl+Alt+C sends ^C). On a Mac it is ⌃⌥+key " +
-                   "(Control and Option). A macro on the key wins. Off by default: on some keyboards Ctrl+Alt (AltGr) types characters.",
+            Help = "Ctrl+Alt+key sends the control code of Ctrl+key to the MUD at once (Ctrl+Alt+C sends ^C). " +
+                   (PlatformInfo.IsMacOS ? "On a Mac it is ⌃⌥+key (Control and Option). " : "") + "A macro on the key wins. Off by default: on some keyboards Ctrl+Alt (AltGr) types characters.",
             Keywords = "control code ctrl key send",
         });
         l.Add(new("AnyMacro", "User Interface", "Command line", "Allow any key to be a macro", PreferenceKind.Bool, "0")
@@ -1019,7 +1021,7 @@ public sealed partial class PreferenceCatalog
             ProfileStorage = ProfileSlot.Option(Pref("CharMode")),
             Target = PreferenceTarget.CommandLine,
             Help = "Click the output and type: each key goes to the MUD as you press it, control keys too (Enter, Backspace, Esc, Tab, " +
-                   "the arrows, Home, End, F1–F12, Ctrl+letters). PageUp and PageDown still scroll, ⌘ keys stay shortcuts, and Shift+Tab " +
+                   "the arrows, Home, End, F1–F12, Ctrl+letters). PageUp and PageDown still scroll, " + (PlatformInfo.IsMacOS ? "⌘ keys stay shortcuts, " : "") + "and Shift+Tab " +
                    "moves between the output and the command line, which still sends a line at a time.",
             Keywords = "character mode telnet raw keys",
         });

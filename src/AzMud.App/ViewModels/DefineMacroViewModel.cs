@@ -53,7 +53,7 @@ public sealed partial class DefineMacroViewModel : ViewModelBase
 
     /// <summary>What the dialog says about the key.</summary>
     public string KeyStatus => Key.Length == 0
-        ? "Click in the box and press the key (with Ctrl, Alt, Shift or ⌘ if you like)."
+        ? "Click in the box and press the key (with Ctrl, Alt" + (Services.PlatformInfo.IsMacOS ? ", Shift or ⌘" : " or Shift") + " if you like)."
         : Existing is { } m ? $"{Key} already has a macro{(m.Enabled ? "" : " (disabled)")}: Save changes its command." : $"{Key} has no macro yet.";
 
     public bool CanSave => Key.Length > 0 && Command.Trim().Length > 0;

@@ -32,6 +32,7 @@ public sealed partial class MapperViewModel : ViewModelBase
     private MapService? _map;
     private IReadOnlyList<MapZone> _zones = [];
     private IReadOnlyList<ZoneListItem> _zoneItems = [];
+    private bool _nestedZones = true;
     private MapTheme _theme = MapTheme.Light;
     private bool _syncingLock;
 
@@ -131,7 +132,9 @@ public sealed partial class MapperViewModel : ViewModelBase
         var prefs = _map?.Preferences ?? new MapPreferences();
         View.Settings = MapRenderSettings.FromPreferences(prefs, _theme, UseCmudColors);
         View.SnapToGrid = prefs.Snap;
+        if (prefs.NestedZones != _nestedZones) RefreshZones();
         View.DragSelect = prefs.DragSelect;
+        View.CentreEveryMove = prefs.AutoCenter;
         View.WalkOnDoubleClick = prefs.DoubleSpeed;
         // Map Preferences › Interface › Hint (RoomHint): the room tooltip, its @vars and %functions expanded by the session.
         var hint = prefs.RoomHint;
@@ -192,13 +195,13 @@ public sealed partial class MapperViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty] public partial bool ShowSidePane { get; set; }
 
-    /// <summary>The zones with their room counts, by name.</summary>
+    /// <summary>The zones with their room counts, by name; sub-zones under their parent (Map Preferences › Interface › Zone list).</summary>
     public IReadOnlyList<ZoneListItem> ZoneItems => _zoneItems;
 
     /// <summary>The zone list entry of the displayed zone.</summary>
     public ZoneListItem? SelectedZoneItem
     {
-        get => _zoneItems.FirstOrDefault(z => z.Zone.Id == View.ZoneId);
+        get => _replacingZones ? null : _zoneItems.FirstOrDefault(z => z.Zone.Id == View.ZoneId);
         set
         {
             if (value is not null && value.Zone.Id != View.ZoneId) ShowZone(value.Zone.Id);
@@ -651,14 +654,20 @@ public sealed partial class MapperViewModel : ViewModelBase
         }
     }
 
+    private bool _replacingZones;
+
     private void RefreshZones()
     {
         _zoneCountsDirty = false;
         _zones = View.Zones;
         var db = _map?.Database;
-        _zoneItems = db is null ? [] : _zones.Select(z => new ZoneListItem(z, db.RoomsInZone(z.Id).Count)).ToList();
+        _zoneItems = db is null ? [] : ZoneListItem.Build(_zones, id => db.RoomsInZone(id).Count, _nestedZones = _map!.Preferences.NestedZones);
         OnPropertyChanged(nameof(Zones));
+        // The lists drop their selection when their items are replaced, so it is taken away first and given back below.
+        _replacingZones = true;
+        OnPropertyChanged(nameof(SelectedZoneItem));
         OnPropertyChanged(nameof(ZoneItems));
+        _replacingZones = false;
         OnPropertyChanged(nameof(SelectedZone));
         OnPropertyChanged(nameof(SelectedZoneItem));
         OnPropertyChanged(nameof(ZonePath));
@@ -1020,17 +1029,17 @@ public sealed partial class MapperViewModel : ViewModelBase
     /// <summary>"Move Rooms to Zone": the rooms (the selection, or <paramref name="roomId"/>) move to an existing zone.</summary>
     public void MoveRoomsToZone(int roomId, int zoneId) => View.MoveRoomsToZone(TargetRooms(roomId), zoneId);
 
-    /// <summary>"Move Rooms to Zone › New Zone…": asks for a name, creates the zone and moves the rooms (one undo step).</summary>
+    /// <summary>"Move Rooms to Zone › New Zone…": asks for a name and a parent zone, creates the zone and moves the rooms (one undo step).</summary>
     public async Task<MapZone?> MoveRoomsToNewZoneAsync(int roomId)
     {
         if (_map is null || Dialogs is null || !CanEditMap) return null;
         var rooms = TargetRooms(roomId);
-        var name = await Dialogs.PromptTextAsync("New Zone", "Name of the new zone:", "");
-        if (name is not { Length: > 0 } || name.Trim().Length == 0) return null;
+        var place = ZonePlaceViewModel.ForNew(_map.Database, View.Zone?.ParentId ?? -1);
+        if (!await Dialogs.ShowZonePlaceAsync(place)) return null;
         MapZone zone;
         using (_map.Editor.Group("Move rooms to new zone"))
         {
-            zone = _map.Editor.AddZone(name.Trim(), View.Zone?.ParentId ?? -1);
+            zone = _map.Editor.AddZone(place.Name.Trim(), place.ParentId);
             _map.Editor.MoveRoomsToZone(rooms, zone.Id);
         }
         View.ClearSelection();

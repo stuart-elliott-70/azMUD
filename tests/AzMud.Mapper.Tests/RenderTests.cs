@@ -189,6 +189,21 @@ public sealed class RenderTests(ITestOutputHelper output)
         return false;
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Following_scrolls_at_the_edge_or_centres_on_every_move(bool centreEveryMove)
+    {
+        var db = MapDatabase.Load(TestMaps.Grid());
+        var vm = new MapViewModel { Database = db, FollowCurrentRoom = true, CentreEveryMove = centreEveryMove, ViewportSize = new Size(400, 400) };
+        vm.Scale = 0.2;
+        vm.CurrentRoomId = 5;
+        var atRoom5 = vm.Center;
+        vm.CurrentRoomId = 4; // the room west of 5, still well inside the view
+        if (centreEveryMove) Assert.True(vm.Center.X < atRoom5.X, $"centre {vm.Center} should move west of {atRoom5}");
+        else Assert.Equal(atRoom5, vm.Center);
+    }
+
     [Fact]
     public void View_model_hit_testing_levels_and_zoom()
     {

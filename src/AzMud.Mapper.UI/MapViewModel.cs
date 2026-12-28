@@ -155,13 +155,19 @@ public sealed partial class MapViewModel : INotifyPropertyChanged
     private bool _followPaused;
 
     /// <summary>
-    /// Browsing away (another zone, a found room, Center): the view stays where it was put until the current room next
+    /// Browsing away (another zone, a found room, Centre): the view stays where it was put until the current room next
     /// changes, then follows again. <see cref="FollowCurrentRoom"/> off is the lasting choice.
     /// </summary>
     public bool FollowPaused => _followPaused;
 
     /// <summary>Stops following until the next move (see <see cref="FollowPaused"/>).</summary>
     public void PauseFollow() => _followPaused = true;
+
+    /// <summary>
+    /// Map preference Interface › Follow my location (the map's <c>AutoCenter</c> key): on, follow mode centres the view
+    /// on the current room after every move; off, the view only scrolls when the room would leave it.
+    /// </summary>
+    public bool CentreEveryMove { get; set; }
 
     /// <summary>The size of the view showing the map (set by <see cref="MapView"/>; empty when it is not shown).</summary>
     public Size ViewportSize { get; set; }
@@ -172,7 +178,7 @@ public sealed partial class MapViewModel : INotifyPropertyChanged
     /// </summary>
     private void FollowRoom(int roomId)
     {
-        if (IsFullyVisible(roomId)) return;
+        if (!CentreEveryMove && IsFullyVisible(roomId)) return;
         CenterOnRoom(roomId);
     }
 
@@ -452,9 +458,11 @@ public sealed partial class MapViewModel : INotifyPropertyChanged
         var s = State(viewport);
         var level = s?.Geometry.GetLevel(_level);
         if (s is null || level is null) return null;
+        if (_settings.RaisedRoomEdges &&
+            level.Links.FirstOrDefault(l => l.TargetZoneId is not null && MapRenderer.ZoneSquare(l, level, s, viewport).Inflate(1).Contains(viewportPoint)) is { } square) return square;
         var p = MapRenderer.ToMap(viewportPoint, s, viewport);
         var r = radiusPixels / _scale;
-        return level.Links.FirstOrDefault(l => l.TargetZoneId is not null && l.Bounds.Inflate(r).Contains(p));
+        return level.Links.FirstOrDefault(l => l.TargetZoneId is not null && l.Bounds.Inflate(r).Contains(p) && DistanceToSegment(p, l.Points[0], l.Points[^1]) <= r);
     }
 
     /// <summary>The render state for a viewport, or null when nothing is shown.</summary>

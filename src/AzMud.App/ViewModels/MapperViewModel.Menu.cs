@@ -259,7 +259,8 @@ public sealed partial class MapperViewModel
             ActionText = "Relink cancelled.";
             return false;
         }
-        var toward = AzMud.Mapper.UI.MapViewModel.DirectionFromVector(from.Bounds.Center.X - to.Bounds.Center.X, from.Bounds.Center.Y - to.Bounds.Center.Y);
+        // An up link comes back down, wherever the room is; others arrive at the side that faces the room they leave.
+        var toward = exit.Direction is MapDir.Up or MapDir.Down ? exit.Direction.Reverse() : AzMud.Mapper.UI.MapViewModel.DirectionFromVector(from.Bounds.Center.X - to.Bounds.Center.X, from.Bounds.Center.Y - to.Bounds.Center.Y);
         var done = exit.IsStub
             ? View.LinkRooms(exit.FromId, exit.Direction, roomId, toward, twoWay: true) is not null
             : View.MoveLinkEndTo(exit.Id, atTarget: true, roomId, to.Bounds.Center);
@@ -482,7 +483,7 @@ public sealed partial class MapperViewModel
     [RelayCommand]
     private void NormalSize() => View.Scale = View.Settings.ReferenceScale;
 
-    /// <summary>View › Center on selected room (Ctrl-Q): switches zone and level to it and stops following.</summary>
+    /// <summary>View › Centre on selected room (Ctrl-Q): switches zone and level to it and stops following.</summary>
     [RelayCommand]
     private void CenterOnSelected()
     {
@@ -546,14 +547,14 @@ public sealed partial class MapperViewModel
 
     // ================================================================== Zone
 
-    /// <summary>Zone › New Zone: asks for a name, adds the zone (beside the displayed one) and shows it.</summary>
+    /// <summary>Zone › New Zone: asks for a name and a parent zone (at first the displayed zone's own), adds the zone and shows it.</summary>
     [RelayCommand]
     public async Task<MapZone?> NewZoneAsync()
     {
         if (!RequireEditable() || Dialogs is null) return null;
-        var name = await Dialogs.PromptTextAsync("New Zone", "Name of the new zone:", "");
-        if (name is null || name.Trim().Length == 0) return null;
-        var zone = _map!.Editor.AddZone(name.Trim(), View.Zone?.ParentId ?? -1);
+        var place = ZonePlaceViewModel.ForNew(_map!.Database, View.Zone?.ParentId ?? -1);
+        if (!await Dialogs.ShowZonePlaceAsync(place)) return null;
+        var zone = _map.Editor.AddZone(place.Name.Trim(), place.ParentId);
         ShowZone(zone.Id);
         ActionText = $"Zone {zone.Name} added.";
         return zone;
@@ -568,6 +569,19 @@ public sealed partial class MapperViewModel
         if (name is null || name.Trim().Length == 0 || name.Trim() == zone.Name) return false;
         _map!.Editor.SetProperty(zone, nameof(MapZone.Name), name.Trim());
         RefreshZones();
+        return true;
+    }
+
+    /// <summary>Zone › Move Zone: puts the displayed zone, with its sub-zones, under another zone or at the top (one undo step).</summary>
+    [RelayCommand]
+    public async Task<bool> MoveZoneAsync()
+    {
+        if (!RequireEditable() || View.Zone is not { } zone || Dialogs is null) return false;
+        var place = ZonePlaceViewModel.ForMove(_map!.Database, zone);
+        if (!await Dialogs.ShowZonePlaceAsync(place) || place.ParentId == zone.ParentId) return false;
+        _map.Editor.SetProperty(zone, nameof(MapZone.ParentId), place.ParentId);
+        RefreshZones();
+        ActionText = place.Parent.Zone is { } parent ? $"Zone {zone.Name} moved into {parent.Name}." : $"Zone {zone.Name} moved to the top of the list.";
         return true;
     }
 
@@ -960,18 +974,9 @@ public sealed partial class MapperViewModel
             ActionText = $"{name} is a cMUD configuration in a layout azMUD does not know (version {zfg.Version}). Nothing was imported.";
             return false;
         }
-        var imported = new List<string>();
         var settings = _mapper!.Settings.Clone();
-        if (zfg.PromptPattern.Trim().Length > 0)
-        {
-            var (regex, error) = ScriptAnalysis.CompilePattern(zfg.PromptPattern, zfg.PromptIsRegex);
-            if (regex is not null)
-            {
-                settings.PromptPattern = regex;
-                imported.Add($"the prompt pattern {zfg.PromptPattern}");
-            }
-            else ActionText = $"The prompt pattern in {name} is not valid ({error}).";
-        }
+        var (imported, error) = ZMudMapSetup.ApplyConfiguration(zfg, settings);
+        if (error is not null) ActionText = $"The prompt pattern in {name} is not valid ({error}).";
         if (imported.Count == 0)
         {
             ActionText = $"{name} holds nothing azMUD can use (exit keyword '{zfg.ExitKeyword}'; the other options are not decoded yet).";

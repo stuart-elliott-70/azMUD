@@ -7,8 +7,10 @@ using AzMud.Import.Xml;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Dock.Controls.ProportionalStackPanel;
 using Dock.Model.Controls;
 using Dock.Model.Core;
 using Button = AzMud.Core.Model.Button;
@@ -333,5 +335,54 @@ public class ButtonBarTests
         Assert.Equal(Colors.Red, ((ISolidColorBrush)Rendered("Red").Background!).Color);
 
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_dragged_splitter_stays_lit_and_the_MUD_hears_the_new_size_once_when_it_is_let_go()
+    {
+        var profile = new Profile { Name = "Drag" };
+        profile.Root.Add(new Button { Caption = "Look", Script = "look" });
+        FakeMudSession? session = null;
+        var vm = Ui.CreateMainViewModel(new FakeSessionFactory(p => session = new FakeMudSession(p)));
+        var tab = vm.ConnectTo(profile);
+        var window = new MainWindow { DataContext = vm, Width = 1000, Height = 700 };
+        window.Show();
+        Ui.Drain();
+        tab.Layout.Show(tab.Layout.Map);
+        Ui.Drain();
+        await Ui.WaitUntil(() => session!.WindowSizes.Count > 0);
+        await Task.Delay(600);
+        Ui.Drain();
+        var splitter = window.ActiveView!.GetVisualDescendants().OfType<ProportionalStackPanelSplitter>()
+            .Where(s => s.IsEffectivelyVisible).First(s => s.Bounds.Width < s.Bounds.Height);
+        var idle = splitter.Background;
+        var at = splitter.TranslatePoint(new Point(splitter.Bounds.Width / 2, splitter.Bounds.Height / 2), window)!.Value;
+        var sizes = session!.WindowSizes.Count;
+
+        window.MouseMove(at);
+        window.MouseDown(at, MouseButton.Left);
+        for (var i = 1; i <= 6; i++)
+        {
+            window.MouseMove(at + new Point(-20 * i, 0));
+            Ui.Drain();
+            Assert.Contains(StripFit.HeldClass, splitter.Classes);
+            Assert.NotEqual(idle, splitter.Background);
+            await Task.Delay(100);
+        }
+        await Task.Delay(500); // held still, still not final
+        Ui.Drain();
+        Assert.Equal(sizes, session.WindowSizes.Count);
+
+        window.MouseUp(at + new Point(-120, 0), MouseButton.Left);
+        window.MouseMove(new Point(5, 5));
+        Ui.Drain();
+        Assert.DoesNotContain(StripFit.HeldClass, splitter.Classes);
+        Assert.Equal(idle, splitter.Background);
+        await Ui.WaitUntil(() => session.WindowSizes.Count > sizes);
+        await Task.Delay(400);
+        Ui.Drain();
+        Assert.Equal(sizes + 1, session.WindowSizes.Count);
+        window.Close();
+        vm.Dispose();
     }
 }

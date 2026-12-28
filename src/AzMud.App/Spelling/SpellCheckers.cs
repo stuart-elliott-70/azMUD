@@ -7,7 +7,7 @@ namespace AzMud.App.Spelling;
 /// <summary>
 /// Checks the spelling of words (cMUD's spell checking of the command line and the editor). On macOS the system's
 /// spell checker (<c>NSSpellChecker</c>: the user's languages and learned words); elsewhere Hunspell with the bundled
-/// en_US dictionary (SCOWL, see <c>Dictionaries/LICENSE-en_US.txt</c>) and a personal word list in the data folder.
+/// en_GB dictionary (SCOWL, see <c>Dictionaries/LICENSE-en_GB.txt</c>) and a personal word list in the data folder.
 /// Implementations are safe to call from the UI thread only.
 /// </summary>
 public interface ISpellChecker
@@ -33,7 +33,7 @@ public static class SpellCheckers
 {
     private static ISpellChecker? _default;
 
-    /// <summary>The platform's checker: macOS's system checker, else Hunspell (en_US); tests may replace it.</summary>
+    /// <summary>The platform's checker: macOS's system checker, else Hunspell (en_GB); tests may replace it.</summary>
     public static ISpellChecker Default
     {
         get => _default ??= Create();
@@ -47,7 +47,7 @@ public static class SpellCheckers
     }
 }
 
-/// <summary>Hunspell (WeCantSpell.Hunspell) with the bundled en_US dictionary and a personal word list.</summary>
+/// <summary>Hunspell (WeCantSpell.Hunspell) with the bundled en_GB dictionary and a personal word list.</summary>
 public sealed class HunspellSpellChecker : ISpellChecker
 {
     private readonly WordList _words;
@@ -67,14 +67,14 @@ public sealed class HunspellSpellChecker : ISpellChecker
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    public string Name => "Hunspell (English, United States)";
+    public string Name => "Hunspell (English, United Kingdom)";
 
-    /// <summary>The bundled en_US dictionary (embedded in the app).</summary>
+    /// <summary>The bundled en_GB dictionary (embedded in the app).</summary>
     public static HunspellSpellChecker CreateDefault(string? personalFile = null)
     {
         var assembly = typeof(HunspellSpellChecker).Assembly;
-        using var dic = assembly.GetManifestResourceStream("Spelling.en_US.dic") ?? throw new InvalidOperationException("The en_US dictionary is missing.");
-        using var aff = assembly.GetManifestResourceStream("Spelling.en_US.aff") ?? throw new InvalidOperationException("The en_US affix file is missing.");
+        using var dic = assembly.GetManifestResourceStream("Spelling.en_GB.dic") ?? throw new InvalidOperationException("The en_GB dictionary is missing.");
+        using var aff = assembly.GetManifestResourceStream("Spelling.en_GB.aff") ?? throw new InvalidOperationException("The en_GB affix file is missing.");
         return new HunspellSpellChecker(WordList.CreateFromStreams(dic, aff), personalFile);
     }
 

@@ -490,7 +490,8 @@ internal static partial class FunctionRegistrations
             if (Map(c) is not { } map || RoomRef(c, 0) is not { } id) return ZValue.Empty;
             if (c.Count >= 2)
             {
-                map.SetRoomProperty(id, property, c.Text(1));
+                // A script that writes a room means to, as in zMUD, which had no Edit map switch.
+                using (map.ScriptEdits()) map.SetRoomProperty(id, property, c.Text(1));
                 return c.Value(1);
             }
             var value = map.GetRoomProperty(id, property);

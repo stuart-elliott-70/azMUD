@@ -22,6 +22,13 @@ public sealed partial class WindowService : IMapperDialogs
         return await dialog.ShowDialog<bool>(MapperOwner());
     }
 
+    public async Task<bool> ShowZonePlaceAsync(ZonePlaceViewModel place)
+    {
+        var dialog = new ZonePlaceWindow { DataContext = place };
+        place.CloseRequested += accepted => dialog.Close(accepted);
+        return await dialog.ShowDialog<bool>(MapperOwner());
+    }
+
     public async Task<bool> ShowMoveRoomsAsync(MoveRoomsViewModel move)
     {
         var dialog = new MoveRoomsWindow { DataContext = move };

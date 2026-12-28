@@ -85,7 +85,7 @@ public static class CmudMapStore
 
     // ------------------------------------------------------------------ connections
 
-    private static SqliteConnection Open(string path, SqliteOpenMode mode)
+    internal static SqliteConnection Open(string path, SqliteOpenMode mode)
     {
         var cs = new SqliteConnectionStringBuilder { DataSource = path, Mode = mode, Pooling = false }.ToString();
         var conn = new SqliteConnection(cs);
@@ -103,7 +103,7 @@ public static class CmudMapStore
         return set;
     }
 
-    private static HashSet<string> TableColumns(SqliteConnection conn, string table, SqliteTransaction? tx = null)
+    internal static HashSet<string> TableColumns(SqliteConnection conn, string table, SqliteTransaction? tx = null)
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using var cmd = conn.CreateCommand();

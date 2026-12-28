@@ -87,6 +87,12 @@ public class MapPreferencesTests
             "TrackWindow", "DoorString", "LockedDoorString",
             // "Open doors while walking" moved off cMUD's AutoDoor (Auto Door creation) to a key of its own (October 2026).
             "OpenDoors",
+            // The classic zMUD look (Map style) and its room edge colours (December 2026).
+            "ClassicLook", "EdgeLightCol", "EdgeDarkCol",
+            // Follow my location: centre on every move (cMUD's AutoCenter key, December 2026).
+            "AutoCenter",
+            // Zone list: nested or flat (December 2026).
+            "NestedZones",
         ];
         // Preferences › Mapper (Room capture, Failed moves, Walking and display) and Protocols › GMCP room data, with
         // cMUD's Slow walking options (also on Preferences › Scripting).
@@ -100,8 +106,8 @@ public class MapPreferencesTests
 
         // On their tabs, cMUD's options first (in cMUD's order), then azMUD's own.
         Assert.Equal(["ShowTested", "ShowRoomNum", "DrawDoNotEnter", "TrackWindow", "ColorvNum", "RealCol", "FontName", "FontSize", "FontStyle", "FontCol",
-            "UseRoomName", "ShowGrid"], byTab["Appearance/General"]);
-        Assert.Equal(["Color", "RoomCol", "LineCol", "BelowCol", "AboveCol", "SelectCol", "FillBelow", "FillAbove", "GridCol", "MapCmudColors"],
+            "ClassicLook", "UseRoomName", "ShowGrid"], byTab["Appearance/General"]);
+        Assert.Equal(["Color", "RoomCol", "LineCol", "BelowCol", "AboveCol", "SelectCol", "FillBelow", "FillAbove", "GridCol", "EdgeLightCol", "EdgeDarkCol", "MapCmudColors"],
             byTab["Appearance/Colors"]);
         Assert.Equal(["MapCaptureName", "MapNameLine", "MapVnumPattern", "MapNameAfterPrompt", "MapNamePeriod", "MapNameProperCase", "MapNameColor",
             "MapNamePattern"], byTab["Configuration/Room Name"]);
@@ -111,7 +117,7 @@ public class MapPreferencesTests
             byTab["Configuration/MUD Prompt"]);
         Assert.Equal("MapCapture", byTab["Configuration/Room data"][0]);
         Assert.Equal(["MapFailures"], byTab["Configuration/Failed moves"]);
-        Assert.Equal(["Snap", "ShowOutput", "AutoConnect", "AutoConnectKeypad", "ConnectStub", "RoomHint", "DragSelect", "AlwaysConnect",
+        Assert.Equal(["Snap", "AutoCenter", "ShowOutput", "AutoConnect", "AutoConnectKeypad", "ConnectStub", "RoomHint", "NestedZones", "DragSelect", "AlwaysConnect",
             "GridXInc", "GridYInc"], byTab["Interface/Interface"]);
         Assert.Equal(["DoorString", "LockedDoorString", "DefDoor", "SendDoorDir", "AutoDoor", "LookCommand", "OpenDoors"], byTab["Strings and Doors/Strings and Doors"]);
         Assert.Equal(["MapWalkMode", "MapStepConfirm", "DoubleSpeed", "WalkRefresh", "ShowPath", "SaveDoorPath", "WarnWalk", "MapUseVnum",

@@ -30,6 +30,9 @@ public sealed class MapContextEventArgs(MapRoom? room, Point position, Point map
     /// <summary>The link under the pointer (when no room is), or null.</summary>
     public MapExit? Exit { get; init; }
 
+    /// <summary>The links that share the mark under the pointer (the dot of links without a side), <see cref="Exit"/> among them.</summary>
+    public IReadOnlyList<MapExit> MarkedExits { get; init; } = [];
+
     /// <summary>The label under the pointer (when no room is), or null.</summary>
     public MapLabel? Label { get; init; }
 
@@ -75,6 +78,8 @@ public sealed class MapView : Control
         Click,
         MoveBend,
         MoveLinkEnd,
+        Mark,
+        MoveZoneLink,
     }
 
     private readonly MapRenderer _renderer = new();
@@ -190,9 +195,11 @@ public sealed class MapView : Control
         if (point.Properties.IsRightButtonPressed)
         {
             var bend = room is null && Editing ? vm.HitTestBend(p, size) : null;
-            var exit = bend?.Link.Exit ?? (room is null ? vm.HitTestLink(p, size)?.Exit : null);
+            var marked = room is null && bend is null ? vm.HitTestMarkedLinks(p, size) : [];
+            var exit = bend?.Link.Exit ?? marked.FirstOrDefault(x => vm.SelectedExitIds.Contains(x.Id)) ?? marked.FirstOrDefault() ??
+                       (room is null ? (vm.HitTestZoneLink(p, size) ?? vm.HitTestLink(p, size))?.Exit : null);
             var label = room is null && exit is null ? vm.HitTestLabel(p, size) : null;
-            MapContextRequested?.Invoke(this, new MapContextEventArgs(room, p, ToMap(p)) { Exit = exit, Label = label, BendIndex = bend?.Index });
+            MapContextRequested?.Invoke(this, new MapContextEventArgs(room, p, ToMap(p)) { Exit = exit, MarkedExits = marked, Label = label, BendIndex = bend?.Index });
             e.Handled = true;
             return;
         }
@@ -204,13 +211,14 @@ public sealed class MapView : Control
             if (Editing)
             {
                 var label = room is null ? vm.HitTestLabel(p, size) : null;
-                var link = room is null && label is null ? vm.HitTestLink(p, size) : null;
+                var link = room is null && label is null ? vm.HitTestZoneLink(p, size) ?? vm.HitTestLink(p, size) : null;
                 // A room walks in Map mode too (cMUD's "Allow speedwalking in Map mode", on by default); the room you
                 // are in, or with Speedwalk when double-click off, opens its properties.
                 if (room is not null && vm.WalkOnDoubleClick && room.Id != vm.CurrentRoomId)
                     WalkToRequested?.Invoke(this, new MapRoomEventArgs(room, p, e.KeyModifiers));
                 else if (room is not null) RoomEditRequested?.Invoke(this, new MapRoomEventArgs(room, p, e.KeyModifiers));
                 else if (label is not null) LabelEditRequested?.Invoke(this, new MapLabelEventArgs(label, ToMap(p)));
+                else if (vm.HitTestMarkedLinks(p, size).Count > 0) { } // an arrow or circle: no bends, and no room on top of it
                 else if (link is { IsStub: false } && vm.HitTestBend(p, size) is null) vm.AddBendAt(link.Exit.Id, ToMap(p)); // cMUD: Add Bend
                 else if (vm.Tool != MapEditTool.AddLabel && link is null) vm.CreateRoomAt(ToMap(p));
             }
@@ -247,6 +255,18 @@ public sealed class MapView : Control
                 _pressLink = bend.Link;
                 _pressBend = bend.Index;
                 vm.SelectBend(bend.Link.Exit.Id, bend.Index);
+            }
+            else if (room is null && vm.HitTestMarkedLinks(p, size) is { Count: > 0 } marked)
+            {
+                vm.SelectMarkedLink(marked, toggle: shift);
+                _drag = Drag.Mark;
+            }
+            // A link to another zone: its box is dragged to where it is wanted.
+            else if (room is null && vm.HitTestZoneLink(p, size) is { } zoneLink)
+            {
+                vm.SelectExit(zoneLink.Exit.Id, toggle: shift);
+                _drag = Drag.MoveZoneLink;
+                _pressLink = zoneLink;
             }
             // cMUD: dragging a stub links it to the room it is dropped on; dragging a room always moves it. (azMUD's own:
             // Alt-drag from a room's edge links in that direction, where there is no stub to drag.)
@@ -322,7 +342,7 @@ public sealed class MapView : Control
             vm.HoverRoomId = id;
             ToolTip.SetTip(this, room is null ? null : vm.RoomHint?.Invoke(room) ?? Describe(room, vm.Database));
         }
-        vm.HoverExitId = Editing && room is null ? vm.HitTestLink(p, Bounds.Size)?.Exit.Id ?? -1 : -1;
+        vm.HoverExitId = Editing && room is null ? (vm.HitTestMarkedLinks(p, Bounds.Size).FirstOrDefault() ?? vm.HitTestLink(p, Bounds.Size)?.Exit)?.Id ?? -1 : -1;
     }
 
     private void DragTo(MapViewModel vm, Point p)
@@ -362,6 +382,12 @@ public sealed class MapView : Control
                 var path = link.Points.ToArray();
                 path[_pressBend + 1] = new Point(x, y);
                 vm.Interaction = new MapInteraction { LinkPath = path };
+                break;
+            }
+            case Drag.MoveZoneLink when _pressLink is { } link && vm.Geometry?.GetRoom(link.Exit.FromId) is { } linkRoom:
+            {
+                var (x, y) = vm.ZoneLinkOffset(link.Exit.Id, map);
+                vm.Interaction = new MapInteraction { LinkPreview = (link.Points[0], (x, y) == (0, 0) ? link.Points[0] : linkRoom.Bounds.Center + new Vector(x, y)) };
                 break;
             }
             case Drag.MoveLinkEnd when _pressLink is { } link:
@@ -450,6 +476,9 @@ public sealed class MapView : Control
                 break;
             case Drag.MoveBend when _pressLink is { } link:
                 vm.MoveBend(link.Exit.Id, _pressBend, map);
+                break;
+            case Drag.MoveZoneLink when _pressLink is { } link:
+                vm.MoveZoneLink(link.Exit.Id, map);
                 break;
             case Drag.MoveLinkEnd when _pressLink is { } link:
                 // Dropped on a room: that end of the link moves there. Dropped on empty space: nothing changes.

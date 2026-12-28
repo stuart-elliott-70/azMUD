@@ -162,6 +162,28 @@ public sealed class MapPreferences
     public CmudColor RealVnumColor { get; set; } = new(8421504);
 
     /// <summary>
+    /// Appearance › Map style (azMUD's own key <c>ClassicLook</c>): on, rooms and links are drawn as classic zMUD 7 draws
+    /// them, rooms with a raised 1-pixel edge (<see cref="EdgeLightColor"/>, <see cref="EdgeDarkColor"/>) and links as
+    /// crisp 1-pixel lines; off, azMUD's look (outlined rooms, smooth links that thicken with the zoom).
+    /// </summary>
+    public bool ClassicLook { get; set; } = DefaultClassicLook;
+
+    /// <summary>The default of <see cref="ClassicLook"/> for a map whose .ini does not set it.</summary>
+    public const bool DefaultClassicLook = true;
+
+    /// <summary>
+    /// Interface › Zone list (azMUD's own key <c>NestedZones</c>): on, a zone's sub-zones (<see cref="MapZone.ParentId"/>)
+    /// are listed under it, as zMUD does; off, all zones are in one flat list by name.
+    /// </summary>
+    public bool NestedZones { get; set; } = true;
+
+    /// <summary>The light (top and left) edge of rooms in the classic look (<c>EdgeLightCol</c>, white).</summary>
+    public CmudColor EdgeLightColor { get; set; } = new(16777215);
+
+    /// <summary>The dark (bottom and right) edge of rooms in the classic look (<c>EdgeDarkCol</c>, grey 160).</summary>
+    public CmudColor EdgeDarkColor { get; set; } = new(10526880);
+
+    /// <summary>
     /// Interface › Hint (<c>RoomHint</c>): the room tooltip; <c>&lt;name&gt;</c>, <c>&lt;id&gt;</c>, <c>&lt;vnum&gt;</c>,
     /// <c>&lt;x&gt;</c>, <c>&lt;y&gt;</c>, <c>\n</c>, @vars, %funcs (<see cref="RoomHintTemplate"/>). Empty: azMUD's own tooltip.
     /// </summary>
@@ -315,6 +337,10 @@ public sealed class MapPreferences
         p.DrawPaused = B("Options.DrawPaused", p.DrawPaused);
         p.TrackWindow = B("Options.TrackWindow", p.TrackWindow);
         p.ColorRoomsWithoutRealVnum = B("Options.ColorvNum", p.ColorRoomsWithoutRealVnum);
+        p.ClassicLook = B("Options.ClassicLook", p.ClassicLook);
+        p.NestedZones = B("Options.NestedZones", p.NestedZones);
+        p.EdgeLightColor = C("Colors.EdgeLightCol", p.EdgeLightColor);
+        p.EdgeDarkColor = C("Colors.EdgeDarkCol", p.EdgeDarkColor);
         p.RealVnumColor = C("Options.RealCol", p.RealVnumColor);
         p.RoomHint = S("Options.RoomHint", p.RoomHint);
         p.FontName = S("Options.FontName", p.FontName);
@@ -386,6 +412,10 @@ public sealed class MapPreferences
             ["Options.DrawPaused"] = B(DrawPaused),
             ["Options.TrackWindow"] = B(TrackWindow),
             ["Options.ColorvNum"] = B(ColorRoomsWithoutRealVnum),
+            ["Options.ClassicLook"] = B(ClassicLook),
+            ["Options.NestedZones"] = B(NestedZones),
+            ["Colors.EdgeLightCol"] = I(EdgeLightColor.Value),
+            ["Colors.EdgeDarkCol"] = I(EdgeDarkColor.Value),
             ["Options.RealCol"] = I(RealVnumColor.Value),
             ["Options.RoomHint"] = RoomHint,
             ["Options.FontName"] = FontName,

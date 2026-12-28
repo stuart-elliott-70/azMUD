@@ -3,6 +3,7 @@ using System.Globalization;
 using AzMud.App.Services;
 using AzMud.Mapper.Model;
 using AzMud.Mapper.Pathing;
+using AzMud.Mapper.Storage;
 
 namespace AzMud.App.Mapping;
 
@@ -326,18 +327,21 @@ public static class SessionMaps
     /// Copies the map <paramref name="source"/> (and its cMUD <c>.ini</c> preferences, if any) into
     /// <paramref name="sessionDirectory"/> under its own name, and returns the copy. A file of that name with the same
     /// contents is reused; a different one is kept and the copy gets <c>Name (2).dbm</c>. The original is not changed.
+    /// A zMUD or cMUD 2 map (<c>.mdb</c>) is converted: the copy is a <c>.dbm</c>.
     /// </summary>
     public static string CopyIntoSession(string source, string sessionDirectory)
     {
         var from = Path.GetFullPath(source);
         Directory.CreateDirectory(sessionDirectory);
-        var target = Path.Combine(sessionDirectory, Path.GetFileName(from));
-        if (File.Exists(target) && SameContents(from, target)) return target;
+        var convert = ZMudMapImporter.IsZMudMap(from);
+        var target = Path.Combine(sessionDirectory, convert ? Path.GetFileNameWithoutExtension(from) + ".dbm" : Path.GetFileName(from));
+        if (!convert && File.Exists(target) && SameContents(from, target)) return target;
         target = Unique(target);
         var temp = Path.Combine(sessionDirectory, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.tmp");
         try
         {
-            File.Copy(from, temp);
+            if (convert) ZMudMapImporter.Convert(from, temp);
+            else File.Copy(from, temp);
             File.Move(temp, target);
         }
         finally

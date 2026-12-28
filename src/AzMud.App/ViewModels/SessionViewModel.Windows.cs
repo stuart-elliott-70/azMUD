@@ -52,9 +52,36 @@ public sealed partial class SessionViewModel
             window.ScrollbackLines = int.TryParse(Option("scrollback"), out var lines) && lines > 0 ? lines : 0;
             window.Timestamps = Option("timestamps") switch { "1" => "1", "0" => "0", _ => "" };
         }
+        (window.FontName, window.FontSize) = NamedWindowFont(window.Name);
         ApplyWindowScrollback(window);
         ApplyWindowDisplay(window);
+        AttachCountdowns(window);
         window.OptionsChanged += SaveWindowOptions;
+    }
+
+    /// <summary>The font a window has of its own: the family ("" the session's output font) and size (0 the session's).</summary>
+    internal (string Font, double Size) NamedWindowFont(string window)
+    {
+        if (_session?.Profile is not { } profile) return ("", 0);
+        return (profile.Options.GetValueOrDefault(WindowOptionKey(window, "font")) ?? "",
+            double.TryParse(profile.Options.GetValueOrDefault(WindowOptionKey(window, "fontsize")), System.Globalization.CultureInfo.InvariantCulture, out var size) && size > 0
+                ? Math.Clamp(size, 6, 96) : 0);
+    }
+
+    /// <summary>Gives a window (open or not) a font of its own, and keeps it in the profile.</summary>
+    internal void SetNamedWindowFont(string window, string font, double size)
+    {
+        if (_session?.Profile is not { } profile || NamedWindowFont(window) == (font, size)) return;
+        SetWindowOption(profile, window, "font", font.Length > 0 ? font : null);
+        SetWindowOption(profile, window, "fontsize", size > 0 ? size.ToString(System.Globalization.CultureInfo.InvariantCulture) : null);
+        Shell.Library.MarkDirty(profile);
+        if (FindNamedWindow(window) is { } open) (open.FontName, open.FontSize) = (font, size);
+    }
+
+    private static void SetWindowOption(AzMud.Core.Model.Profile profile, string window, string option, string? value)
+    {
+        if (value is not null) profile.Options[WindowOptionKey(window, option)] = value;
+        else profile.Options.Remove(WindowOptionKey(window, option));
     }
 
     /// <summary>The lines a window keeps: its own (Window Options), else the session's child-window scrollback (<c>MemChild</c>).</summary>
@@ -64,7 +91,7 @@ public sealed partial class SessionViewModel
     /// <summary>Window Options…: the window's options in a dialog; Save applies and keeps them, Cancel changes nothing.</summary>
     internal async Task EditWindowOptionsAsync(NamedWindowViewModel window)
     {
-        var options = new WindowOptionsViewModel(window, Shell.Prefs.GetInt("MemChild", _session?.Profile));
+        var options = new WindowOptionsViewModel(window, Shell.Prefs.GetInt("MemChild", _session?.Profile), Shell.FontNames());
         await Shell.Windows.ShowWindowOptionsAsync(options);
         if (!options.Saved || FindNamedWindow(window.Name) is not { } open || !ReferenceEquals(open, window)) return;
         ApplyWindowScrollback(window);
@@ -76,18 +103,16 @@ public sealed partial class SessionViewModel
     private void SaveWindowOptions(NamedWindowViewModel window)
     {
         if (_session?.Profile is not { } profile) return;
-        Set(WindowOptionKey(window.Name, "commandline"), window.HasCommandLine ? "1" : null);
-        Set(WindowOptionKey(window.Name, "statusbar"), window.HasStatusBar ? "1" : null);
-        Set(WindowOptionKey(window.Name, "wordwrap"), window.WordWrap ? null : "0");
-        Set(WindowOptionKey(window.Name, "scrollback"), window.ScrollbackLines > 0 ? window.ScrollbackLines.ToString(System.Globalization.CultureInfo.InvariantCulture) : null);
-        Set(WindowOptionKey(window.Name, "timestamps"), window.Timestamps.Length > 0 ? window.Timestamps : null);
+        Set("commandline", window.HasCommandLine ? "1" : null);
+        Set("statusbar", window.HasStatusBar ? "1" : null);
+        Set("wordwrap", window.WordWrap ? null : "0");
+        Set("scrollback", window.ScrollbackLines > 0 ? window.ScrollbackLines.ToString(System.Globalization.CultureInfo.InvariantCulture) : null);
+        Set("timestamps", window.Timestamps.Length > 0 ? window.Timestamps : null);
+        Set("font", window.FontName.Length > 0 ? window.FontName : null);
+        Set("fontsize", window.FontSize > 0 ? window.FontSize.ToString(System.Globalization.CultureInfo.InvariantCulture) : null);
         Shell.Library.MarkDirty(profile);
 
-        void Set(string key, string? value)
-        {
-            if (value is not null) profile.Options[key] = value;
-            else profile.Options.Remove(key);
-        }
+        void Set(string option, string? value) => SetWindowOption(profile, window.Name, option, value);
     }
 
     /// <summary>A line typed in a named window's own command line: run in the session as though typed in the main one.</summary>

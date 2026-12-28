@@ -43,7 +43,7 @@ For the language itself, see [Scripting](../scripting/index.md); for every comma
 
     Record a route, give it a name, and walk it with `.3n2e`, `#SLOW` or `#RUN`.
 
--   **[Alarms and the tick timer](timers.md)**
+-   **[Timers, alarms and the tick timer](timers.md)**
 
     Do something at a time of day, every so often, or just before the MUD's tick.
 

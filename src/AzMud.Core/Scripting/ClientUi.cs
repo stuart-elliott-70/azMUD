@@ -227,6 +227,24 @@ public interface IClientUi
     /// </summary>
     bool AskClaude(string? text) => false;
 
+    // ------------------------------------------------------------------ countdown timers (azMUD's #COUNTDOWN, %countdown)
+
+    /// <summary>The session's countdown timers, or null when the UI has none (no user interface).</summary>
+    IReadOnlyList<CountdownInfo>? Countdowns => null;
+
+    /// <summary>
+    /// Adds the timer <paramref name="name"/> or changes the one of that name, and starts it from its full duration. A null
+    /// <paramref name="action"/> (what runs when it is done) or <paramref name="window"/> keeps the timer's.
+    /// </summary>
+    /// <param name="timeOfDay">The time of day it runs until, as written (<c>5:30pm</c>): the duration is worked out each time it starts.</param>
+    void StartCountdown(string name, TimeSpan duration, string? action, string? window, string? timeOfDay = null) { }
+
+    /// <summary>Presses one of a timer's buttons. False when there is no such timer (or its duration can't be read).</summary>
+    bool ControlCountdown(string name, CountdownAction action) => false;
+
+    /// <summary>Sets the time a timer has left (zero finishes it). False when there is no such timer.</summary>
+    bool SetCountdownRemaining(string name, TimeSpan remaining) => false;
+
     /// <summary>
     /// #STYLE n definition: changes a system style (0 default text, 1 information messages, 2 command echo,
     /// 3 timestamps, 4 URLs). <paramref name="definition"/> has the keys <c>fore</c>, <c>back</c> (colour names or

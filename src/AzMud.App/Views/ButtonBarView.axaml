@@ -26,7 +26,7 @@
                Height="{Binding Gauge.Height, Converter={x:Static v:ValueConverters.NaNIsUnset}}" ToolTip.Tip="{Binding Gauge.ToolTip}">
           <Border Background="{Binding Gauge.Back}" CornerRadius="3" />
           <Border Background="{Binding Gauge.Fill}" CornerRadius="3" HorizontalAlignment="Left" Width="{Binding Gauge.FillWidth}" />
-          <TextBlock Text="{Binding Gauge.Text}" HorizontalAlignment="Center" VerticalAlignment="Center"
+          <TextBlock Text="{Binding Gauge.BarText}" HorizontalAlignment="Center" VerticalAlignment="Center"
                      v:OptionalBrush.Foreground="{Binding Gauge.CaptionBrush}" />
         </Panel>
       </DataTemplate>

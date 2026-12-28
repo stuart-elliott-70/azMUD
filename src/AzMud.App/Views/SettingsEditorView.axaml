@@ -274,15 +274,15 @@
         <StackPanel Name="ToolbarRight" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
           <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding ShowSearchToolbar}">
             <!-- The search box holds, at its right, the match count and previous/next (while searching) and Names. -->
-            <TextBox Name="SearchBox" Classes="searchBox" Text="{Binding SearchText}" Width="236" PlaceholderText="Search (⌘F)" FontSize="12"
+            <TextBox Name="SearchBox" Classes="searchBox" Text="{Binding SearchText}" Width="236" PlaceholderText="{svc:Keys 'Search (⌘F)'}" FontSize="12"
                      MinHeight="26" Padding="6,3" VerticalContentAlignment="Center"
-                     ToolTip.Tip="Find settings by name, pattern, script and value: the tree shows the matches; Enter selects the next one, ⇧Enter the previous">
+                     ToolTip.Tip="{svc:Keys 'Find settings by name, pattern, script and value: the tree shows the matches; Enter selects the next one, ⇧Enter the previous'}">
               <TextBox.InnerRightContent>
                 <StackPanel Orientation="Horizontal" Spacing="1" Margin="0,0,2,0" VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal" Spacing="1" IsVisible="{Binding IsSearching}">
                     <TextBlock Name="SearchMatchText" Classes="detail" Text="{Binding SearchMatchText}" FontSize="11" VerticalAlignment="Center" Margin="2,0,3,0" />
                     <Button Name="FindPreviousButton" Command="{Binding FindPreviousCommand}" IsEnabled="{Binding HasSearchMatches}"
-                            ToolTip.Tip="Previous match (⇧Enter)">
+                            ToolTip.Tip="{svc:Keys 'Previous match (⇧Enter)'}">
                       <PathIcon Data="{StaticResource EditorIconFindPrevious}" />
                     </Button>
                     <Button Name="FindNextButton" Command="{Binding FindNextCommand}" IsEnabled="{Binding HasSearchMatches}"
@@ -347,14 +347,14 @@
           </StackPanel>
         </StackPanel>
         <StackPanel Name="ToolbarLeft" DockPanel.Dock="Left" Orientation="Horizontal">
-          <Button Name="NewButton" Flyout="{StaticResource NewMenu}" ToolTip.Tip="New setting (⌘N)" IsVisible="{Binding ShowMainToolbar}">
+          <Button Name="NewButton" Flyout="{StaticResource NewMenu}" ToolTip.Tip="{svc:Keys 'New setting (⌘N)'}" IsVisible="{Binding ShowMainToolbar}">
             <StackPanel Classes="toolButton">
               <PathIcon Data="{StaticResource EditorIconNew}" />
               <TextBlock Text="New ▾" />
             </StackPanel>
           </Button>
           <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowSaveToolbar}">
-            <Button Command="{Binding SaveCommand}" Classes="accent" ToolTip.Tip="Apply the changes to the session and save (⌘S)">
+            <Button Command="{Binding SaveCommand}" Classes="accent" ToolTip.Tip="{svc:Keys 'Apply the changes to the session and save (⌘S)'}">
               <StackPanel Classes="toolButton">
                 <PathIcon Data="{StaticResource EditorIconSave}" />
                 <TextBlock Text="Save changes" />
@@ -375,10 +375,10 @@
                 <TextBlock Text="Delete" />
               </StackPanel>
             </Button>
-            <Button Classes="iconOnly" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up (⌘↑)">
+            <Button Classes="iconOnly" Command="{Binding MoveUpCommand}" ToolTip.Tip="{svc:Keys 'Move up (⌘↑)'}">
               <PathIcon Data="{StaticResource EditorIconMoveUp}" />
             </Button>
-            <Button Classes="iconOnly" Command="{Binding MoveDownCommand}" ToolTip.Tip="Move down (⌘↓)">
+            <Button Classes="iconOnly" Command="{Binding MoveDownCommand}" ToolTip.Tip="{svc:Keys 'Move down (⌘↓)'}">
               <PathIcon Data="{StaticResource EditorIconMoveDown}" />
             </Button>
             <Border Classes="toolbarSeparator" />
@@ -528,10 +528,10 @@
             <DockPanel>
             <!-- Back and Forward through the settings reached by ⌘-clicking names in scripts (cMUD's variable and alias links). -->
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="2" Margin="0,0,10,0" VerticalAlignment="Center">
-              <Button Name="BackButton" Classes="nav" Command="{Binding GoBackCommand}" ToolTip.Tip="Back to the setting the last link left (⌘[)">
+              <Button Name="BackButton" Classes="nav" Command="{Binding GoBackCommand}" ToolTip.Tip="{svc:Keys 'Back to the setting the last link left (⌘[)'}">
                 <PathIcon Data="{StaticResource EditorIconBack}" />
               </Button>
-              <Button Name="ForwardButton" Classes="nav" Command="{Binding GoForwardCommand}" ToolTip.Tip="Forward again (⌘])">
+              <Button Name="ForwardButton" Classes="nav" Command="{Binding GoForwardCommand}" ToolTip.Tip="{svc:Keys 'Forward again (⌘])'}">
                 <PathIcon Data="{StaticResource EditorIconForward}" />
               </Button>
             </StackPanel>

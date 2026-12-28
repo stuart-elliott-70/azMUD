@@ -44,7 +44,7 @@ public sealed class TextCaptureOptions
     /// </summary>
     public Regex ExitLine { get; set; } = new(DefaultExitPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>cMUD "Room Name": the MUD shows a room name. Off for MUDs that show only a description (LPmud full mode).</summary>
+    /// <summary>cMUD "Room Name": the MUD shows a room name. Off for MUDs that show only a description (LPmud full mode): the room is then named by its first sentence.</summary>
     public bool CaptureName { get; set; } = true;
 
     /// <summary>Optional regex identifying the room-name line (group 1 = name). If null, <see cref="NameColor"/> or <see cref="NameLineIndex"/> decides.</summary>
@@ -129,6 +129,12 @@ public sealed class TextCaptureOptions
     /// Only report rooms while the tracker expects one (a move is queued). Set by <see cref="RoomTrackerExtensions.Attach"/>.
     /// </summary>
     public Func<bool>? IsExpectingRoom { get; set; }
+
+    /// <summary>
+    /// True for the first sentence of a room on the map. Without room names it helps to tell where a room starts among the lines
+    /// before it. Set by <see cref="RoomTrackerExtensions.Attach"/>.
+    /// </summary>
+    public Func<string, bool>? IsKnownSentence { get; set; }
 }
 
 /// <summary>
@@ -164,6 +170,13 @@ public sealed class ParagraphRoomCapture(TextCaptureOptions? options = null) : I
             _ignore.RemoveAt(skip);
             return;
         }
+        // Without room names the text decides which room it is, so a prompt left in front of it (an LPmud's "> " when
+        // the command was not echoed) ends the paragraph before it and is not part of the room.
+        if (!isPrompt && !Options.CaptureName && WithoutPrompt(line) is var rest && rest.Length < line.Length)
+        {
+            EndParagraph(line[..^rest.Length]);
+            line = rest;
+        }
         if (!isPrompt && Options.ExitLine.IsMatch(line))
         {
             _paragraph.Add((line, color));
@@ -180,9 +193,54 @@ public sealed class ParagraphRoomCapture(TextCaptureOptions? options = null) : I
             return;
         }
         _paragraph.Add((line, color));
+        _lengths.Enqueue(line.Length);
+        if (_lengths.Count > 300) _lengths.Dequeue();
     }
 
-    public void Reset() => _paragraph.Clear();
+    /// <summary>The lengths of the last lines, to see how wide the MUD wraps its text.</summary>
+    private readonly Queue<int> _lengths = new();
+
+    /// <summary>The width the MUD wraps its text at: several recent lines come close to it, and hardly any is longer. 0 when unknown.</summary>
+    private int WrapWidth()
+    {
+        const int slack = 12, enough = 3, least = 60;
+        var longest = _lengths.Where(l => l >= least).OrderDescending().ToList();
+        for (var i = 0; i + enough <= longest.Count; i++)
+            if (longest[i] - longest[i + enough - 1] <= slack) return longest[i];
+        return 0;
+    }
+
+    /// <summary>
+    /// Without room names nothing marks the start of a room, and the lines before it (the command typed after the prompt,
+    /// people arriving, chat) are in the same paragraph. The room starts at the first line that the MUD wrapped (the next
+    /// word did not fit on it), unless only a later text is on the map. Without a wrapped line, it starts after the short lines.
+    /// </summary>
+    private int RoomStart(IReadOnlyList<(string Text, RgbColor? Color)> lines, int from, int to)
+    {
+        if (to - from < 2 || WrapWidth() is not (> 0 and var width)) return from;
+        bool Wrapped(int i) => i + 1 < to && lines[i].Text.TrimEnd().Length + 1 + lines[i + 1].Text.TrimStart().Split(' ', 2)[0].Length > width - 4;
+        bool Known(int i) => FirstSentence(lines[i].Text) is { } sentence && Options.IsKnownSentence?.Invoke(sentence) == true;
+        var start = from;
+        while (start < to && !Wrapped(start)) start++;
+        if (start < to && Known(start)) return start;
+        // The wrapped text can be a long chat line: a room the map knows that starts after it goes first.
+        for (var i = from; i < to; i++)
+            if ((i == from || !Wrapped(i - 1)) && Known(i)) return i;
+        if (start < to) return start;
+        while (from < to - 1 && lines[from].Text.Length < Math.Min(60, width / 2)) from++;
+        return from;
+    }
+
+    /// <summary>Forgets the lines so far. When they stop in the middle of a wrapped text, the rest of it is not a room either.</summary>
+    public void Reset()
+    {
+        _skipRest = _paragraph.Count > 0 && WrapWidth() is > 0 and var width && _paragraph[^1].Text.TrimEnd() is var last
+            && last.Length > width - 20 && !last.EndsWith('.') && !last.EndsWith('!') && !last.EndsWith('?');
+        _paragraph.Clear();
+    }
+
+    /// <summary>The paragraph under way began before <see cref="Reset"/>.</summary>
+    private bool _skipRest;
 
     public void IgnoreLine(string text)
     {
@@ -197,6 +255,12 @@ public sealed class ParagraphRoomCapture(TextCaptureOptions? options = null) : I
 
     private void EndParagraph(string? prompt = null)
     {
+        if (_skipRest)
+        {
+            _skipRest = false;
+            _paragraph.Clear();
+            return;
+        }
         if (_paragraph.Count == 0) return;
         var lines = _paragraph.ToList();
         _paragraph.Clear();
@@ -322,13 +386,28 @@ public sealed class ParagraphRoomCapture(TextCaptureOptions? options = null) : I
             // BlankLineEndsParagraph off) are not part of it.
             while (from < to && lines[from].Text.Trim().Length == 0) from++;
             while (to > from && lines[to - 1].Text.Trim().Length == 0) to--;
+            if (!Options.CaptureName && !Options.ExitsBeforeDescription) from = RoomStart(lines, from, to);
             if (to > from) desc = string.Join("\r\n", lines.Skip(from).Take(to - from).Select(l => l.Text));
         }
+        if (!Options.CaptureName) name = FirstSentence(desc);
         if (nameIndex >= 0) LastNameColor = lines[nameIndex].Color;
         return new RoomObservation
         {
             Name = name, Description = desc, Vnum = vnum, Exits = ExitParser.Parse(exitText), Source = "Text",
         };
+    }
+
+    /// <summary>
+    /// The name zMUD and cMUD give a room of a MUD without room names: its description up to the first period, on one
+    /// line. Null when there is no description.
+    /// </summary>
+    public static string? FirstSentence(string? description)
+    {
+        if (description is null) return null;
+        var text = string.Join(' ', description.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var end = text.IndexOf('.', StringComparison.Ordinal);
+        if (end >= 0) text = text[..end].TrimEnd();
+        return text.Length > 0 ? text : null;
     }
 
     /// <summary>True when <paramref name="text"/> opens more brackets than it closes (a list that goes on).</summary>
@@ -352,6 +431,10 @@ public sealed class ParagraphRoomCapture(TextCaptureOptions? options = null) : I
         var word = line.TrimStart('-', '*', ' ', '\t').Split([' ', '\t', '-', ':', ',', '.'], 2, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         return word is not null && AzMud.Mapper.Model.MapDirs.TryParse(word, out var dir) && AzMud.Mapper.Model.MapDirs.IsStandard(dir) ? word : null;
     }
+
+    /// <summary>A line without the prompt (<see cref="TextCaptureOptions.Prompt"/>) that starts it; a line that is all prompt as it is.</summary>
+    public string WithoutPrompt(string line) =>
+        Options.Prompt?.Match(line) is { Success: true, Index: 0, Length: > 0 } m && m.Length < line.Length ? line[m.Length..] : line;
 
     /// <summary>Removes a prompt printed in front of the room name on the same line.</summary>
     private string StripLeadingPrompt(string name)
@@ -485,6 +568,8 @@ public static class RoomTrackerExtensions
         tracker.AddCapture(capture);
         if (capture is ParagraphRoomCapture pc && pc.Options.IsExpectingRoom is null)
             pc.Options.IsExpectingRoom = () => tracker.Queue.Count > 0 || tracker.PendingLook is not null;
+        if (capture is ParagraphRoomCapture c && c.Options.IsKnownSentence is null)
+            c.Options.IsKnownSentence = s => tracker.Database.Rooms.Any(r => !r.IsDeleted && r.Name.Equals(s, StringComparison.OrdinalIgnoreCase));
         return new Detach(() =>
         {
             capture.RoomDetected -= Handler;

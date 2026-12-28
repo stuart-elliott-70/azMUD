@@ -445,9 +445,22 @@ public class SessionWindowTests
         Ui.Drain();
         Assert.False(tab.TriggersEnabled);
         Assert.Contains("off", triggers.Classes);
-        triggers.Command!.Execute(null);
+        // While off, a red strip beside the command line says so; a click turns them on.
+        var banner = document.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "TriggersOffBanner");
+        Assert.True(banner.IsEffectivelyVisible);
+        using (var off = window.CaptureRenderedFrame()) TestShots.Save(off!, "triggers-off.png");
+        banner.Command!.Execute(null);
         Ui.Drain();
         Assert.True(tab.TriggersEnabled);
+        Assert.False(banner.IsVisible);
+        // #IGNORE switches them without the property: the status timer shows it.
+        ((global::AzMud.App.Session.ClientMudSession)tab.Session!).Client.Triggers.IgnoreTriggers = true;
+        tab.SyncTriggersEnabled();
+        Ui.Drain();
+        Assert.True(banner.IsVisible);
+        triggers.Command!.Execute(null);
+        Ui.Drain();
+        Assert.False(banner.IsVisible);
 
         using var frame = window.CaptureRenderedFrame();
         Assert.NotNull(frame);

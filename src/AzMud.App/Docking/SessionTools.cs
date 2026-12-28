@@ -147,7 +147,11 @@ public sealed class NamedWindowTool : SessionTool
     public NamedWindowViewModel Window { get; }
     public override ToolKind Kind => ToolKind.NamedWindow;
     public override object Content => Window;
-    public override ToolHome Home => ToolHome.Bottom;
+
+    /// <summary>The timers' own window floats (small) until it is put elsewhere; the others dock at the bottom.</summary>
+    public override ToolHome Home => IsTimers ? ToolHome.Float : ToolHome.Bottom;
+
+    public bool IsTimers => string.Equals(Window.Name, CountdownViewModel.DefaultWindow, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>The gauges and status items (#GAUGE, #STATUS): shown while there is something to show.</summary>

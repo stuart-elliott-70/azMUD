@@ -17,6 +17,9 @@ public interface IMapperDialogs
     /// <summary>Shows the Zone Properties dialog; true if the changes were applied.</summary>
     Task<bool> ShowZonePropertiesAsync(ZonePropertiesViewModel zone);
 
+    /// <summary>Asks where a zone goes (New Zone with its name, Move Zone); true if closed with OK.</summary>
+    Task<bool> ShowZonePlaceAsync(ZonePlaceViewModel place);
+
     /// <summary>Shows Move Selection (cMUD's dX/dY/dZ dialog) until it is closed; true if rooms were moved.</summary>
     Task<bool> ShowMoveRoomsAsync(MoveRoomsViewModel move);
 
@@ -206,9 +209,7 @@ public sealed partial class ZonePropertiesViewModel : ViewModelBase
         GridX = zone.GridXInc > 0 ? zone.GridXInc : MapZone.DefaultRoomSize;
         GridY = zone.GridYInc > 0 ? zone.GridYInc : MapZone.DefaultRoomSize;
         GridColorText = zone.GridColor.Value is 0 || zone.GridColor.IsNone ? "" : zone.GridColor.ToHex() ?? "";
-        var descendants = Descendants(map.Database, zone.Id);
-        Parents = [new ZoneChoice(null), .. map.Database.Zones.Where(z => z.Id != zone.Id && !descendants.Contains(z.Id))
-            .OrderBy(z => z.Name, StringComparer.CurrentCultureIgnoreCase).Select(z => new ZoneChoice(z))];
+        Parents = ParentChoices(map.Database, zone.Id);
         Parent = Parents.FirstOrDefault(p => p.Zone?.Id == zone.ParentId) ?? Parents[0];
         RoomCount = map.Database.RoomsInZone(zone.Id).Count;
     }
@@ -292,6 +293,14 @@ public sealed partial class ZonePropertiesViewModel : ViewModelBase
         ? new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B))
         : Brushes.Transparent;
 
+    /// <summary>The zones a zone can be put under: "(none)", then all by name but the zone itself and the zones below it.</summary>
+    internal static IReadOnlyList<ZoneChoice> ParentChoices(MapDatabase db, int? zoneId)
+    {
+        var below = zoneId is { } id ? Descendants(db, id) : [];
+        return [new ZoneChoice(null), .. db.Zones.Where(z => z.Id != zoneId && !below.Contains(z.Id))
+            .OrderBy(z => z.Name, StringComparer.CurrentCultureIgnoreCase).Select(z => new ZoneChoice(z))];
+    }
+
     private static HashSet<int> Descendants(MapDatabase db, int zoneId)
     {
         var result = new HashSet<int>();
@@ -306,6 +315,49 @@ public sealed partial class ZonePropertiesViewModel : ViewModelBase
     }
 }
 
+/// <summary>Where a zone goes: the parent list of Zone › New Zone (with the zone's name) and Zone › Move Zone.</summary>
+public sealed partial class ZonePlaceViewModel : ViewModelBase
+{
+    private ZonePlaceViewModel(MapDatabase db, MapZone? zone, int parentId)
+    {
+        Zone = zone;
+        Name = zone?.Name ?? "";
+        Parents = ZonePropertiesViewModel.ParentChoices(db, zone?.Id);
+        Parent = Parents.FirstOrDefault(p => p.Zone?.Id == parentId) ?? Parents[0];
+    }
+
+    public static ZonePlaceViewModel ForNew(MapDatabase db, int parentId) => new(db, null, parentId);
+
+    public static ZonePlaceViewModel ForMove(MapDatabase db, MapZone zone) => new(db, zone, zone.ParentId);
+
+    /// <summary>The zone to move; null for a new one.</summary>
+    public MapZone? Zone { get; }
+
+    public bool IsNew => Zone is null;
+
+    public string Title => IsNew ? "New Zone" : $"Move Zone {Name}";
+
+    public IReadOnlyList<ZoneChoice> Parents { get; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OkCommand))]
+    public partial string Name { get; set; }
+
+    [ObservableProperty] public partial ZoneChoice Parent { get; set; }
+
+    public int ParentId => Parent.Zone?.Id ?? -1;
+
+    public event Action<bool>? CloseRequested;
+
+    private bool CanOk() => Name.Trim().Length > 0 || !IsNew;
+
+    [RelayCommand(CanExecute = nameof(CanOk))]
+    private void Ok() => CloseRequested?.Invoke(true);
+
+    [RelayCommand]
+    private void Cancel() => CloseRequested?.Invoke(false);
+}
+
 /// <summary>A zone in a picker ("(none)" when <see cref="Zone"/> is null).</summary>
 public sealed record ZoneChoice(MapZone? Zone)
 {
@@ -317,9 +369,40 @@ public sealed record ZoneChoice(MapZone? Zone)
 /// <summary>A room found by the map search.</summary>
 public sealed record RoomSearchResult(MapRoom Room, string Name, string Detail);
 
-/// <summary>A zone in the zone list, with its room count.</summary>
-public sealed record ZoneListItem(MapZone Zone, int RoomCount)
+/// <summary>
+/// A zone in the zone list, with its room count. In a nested list <paramref name="Guides"/> has one entry per level the
+/// zone is under: whether the branch line at that level goes on below this row.
+/// </summary>
+public sealed record ZoneListItem(MapZone Zone, int RoomCount, IReadOnlyList<bool>? Guides = null)
 {
+    /// <summary>
+    /// The entries for <paramref name="zones"/> (in list order). Nested: each zone is followed by its sub-zones, in the same
+    /// order. A zone whose parent is not on the map, or that is its own ancestor, is listed at the top.
+    /// </summary>
+    public static IReadOnlyList<ZoneListItem> Build(IReadOnlyList<MapZone> zones, Func<int, int> roomCount, bool nested)
+    {
+        if (!nested) return zones.Select(z => new ZoneListItem(z, roomCount(z.Id))).ToList();
+        var ids = zones.Select(z => z.Id).ToHashSet();
+        var children = zones.Where(z => z.ParentId != z.Id && ids.Contains(z.ParentId)).ToLookup(z => z.ParentId);
+        var items = new List<ZoneListItem>();
+        var seen = new HashSet<int>();
+        void Add(MapZone zone, bool[] guides)
+        {
+            if (!seen.Add(zone.Id)) return;
+            items.Add(new ZoneListItem(zone, roomCount(zone.Id), guides));
+            var sub = children[zone.Id].Where(z => !seen.Contains(z.Id)).ToList();
+            for (var i = 0; i < sub.Count; i++) Add(sub[i], [.. guides, i < sub.Count - 1]);
+        }
+        foreach (var zone in zones.Where(z => z.ParentId == z.Id || !ids.Contains(z.ParentId))) Add(zone, []);
+        foreach (var zone in zones) Add(zone, []); // parents in a circle
+        return items;
+    }
+
+    /// <summary>The height of its row in the zone box: sub-zones are closer together.</summary>
+    public double RowHeight => Guides is { Count: > 0 } ? 19 : 27;
+
+    public override string ToString() => Name;
+
     public string Name => Zone.Name.Length > 0 ? Zone.Name : $"Zone {Zone.Id}";
 
     public string Detail => RoomCount.ToString(CultureInfo.InvariantCulture);

@@ -23,7 +23,7 @@ namespace AzMud.App.Views;
 /// <remarks>
 /// Command file lines: plain text is typed into the command line and submitted; an empty line is ignored and
 /// <c>@enter</c> sends a bare Enter; <c>@password</c> types <c>AZMUD_DEV_PASSWORD</c> (never logged);
-/// <c>@connect name host port [mapfile]</c>; <c>@mapper on|off</c>; <c>@record on [fps]|off</c>; <c>@shot name</c>;
+/// <c>@connect name host port [mapfile]</c>; <c>@import file</c>; <c>@mapper on|off</c>; <c>@record on [fps]|off</c>; <c>@shot name</c>;
 /// <c>@wait ms</c>; <c>@size w h</c>; <c>@log text</c>; <c>@quit</c>. Lines starting with <c>//</c> are comments.
 /// </remarks>
 internal static class DevControl
@@ -133,6 +133,9 @@ internal static class DevControl
                     MapFile = parts.Length > 4 ? parts[4] : null,
                 });
                 Log("C", $"connect {parts[2]}:{parts[3]}");
+                break;
+            case "@import": // File › Import from zMUD or cMUD, for a file
+                _ = vm.ImportSettingsFileAsync(line[7..].Trim()); // not awaited: the Compatibility Report stays open
                 break;
             case "@password":
                 await TypeAsync(CommandLine(main), new string('•', 10), mask: true);

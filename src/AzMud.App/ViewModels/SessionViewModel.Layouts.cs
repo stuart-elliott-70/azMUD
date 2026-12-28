@@ -17,7 +17,8 @@ public sealed partial class SessionViewModel
     public const string BuiltInLayoutCaption = "azMUD's built-in layout";
 
     /// <summary>The layout a session opens with: its own, else the application-wide default, else azMUD's (null).</summary>
-    private LayoutState? StartingLayout(AzMud.Core.Model.Profile profile) => Shell.Layouts.Load(profile) ?? Shell.Layouts.LoadDefault();
+    private LayoutState? StartingLayout(AzMud.Core.Model.Profile profile) =>
+        (Shell.Layouts.Load(profile) ?? Shell.Layouts.LoadDefault())?.WithoutTool(ToolIds.Editor); // the package editor opens only when asked for
 
     /// <summary>Layout › Save Layout As…: asks for a name and saves the tab's layout under it for this session.</summary>
     [RelayCommand]

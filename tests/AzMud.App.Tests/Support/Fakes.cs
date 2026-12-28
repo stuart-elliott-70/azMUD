@@ -74,6 +74,20 @@ public sealed class FakeWindowService : IWindowService, IScriptDialogService, IM
         return Task.FromResult(TextAnswers.Count > 0 ? TextAnswers.Dequeue() : null);
     }
 
+    /// <summary>What to choose in New Zone / Move Zone; a new zone's name comes from <see cref="TextAnswers"/>.</summary>
+    public Action<ZonePlaceViewModel>? ZonePlaceDialog { get; set; }
+
+    public Task<bool> ShowZonePlaceAsync(ZonePlaceViewModel place)
+    {
+        if (place.IsNew)
+        {
+            if (TextAnswers.Count == 0) return Task.FromResult(false);
+            place.Name = TextAnswers.Dequeue() ?? "";
+        }
+        ZonePlaceDialog?.Invoke(place);
+        return Task.FromResult(place.OkCommand.CanExecute(null));
+    }
+
     public Task<bool> ShowZonePropertiesAsync(ZonePropertiesViewModel zone)
     {
         EditZoneDialog?.Invoke(zone);
@@ -373,6 +387,11 @@ public sealed class FakeWindowService : IWindowService, IScriptDialogService, IM
         return Task.CompletedTask;
     }
 
+    /// <summary>The timers editors shown (again for each click).</summary>
+    public List<TimersViewModel> TimersEditors { get; } = new();
+
+    public void ShowTimers(TimersViewModel timers) => TimersEditors.Add(timers);
+
     /// <summary>The command editors shown; <see cref="EditCommandEditor"/> edits the text and presses Send or Cancel.</summary>
     public List<CommandEditorViewModel> CommandEditors { get; } = new();
 
@@ -499,7 +518,8 @@ public sealed class FakeMudSession(Profile profile) : IMudSession
     public void Disconnect() { }
     public void SubmitInput(string text) => Submitted.Add(text);
     public void RunScript(string code, ScriptLanguage language) { }
-    public void SetWindowSize(int columns, int rows) { }
+    public List<(int Columns, int Rows)> WindowSizes { get; } = new();
+    public void SetWindowSize(int columns, int rows) => WindowSizes.Add((columns, rows));
     public void NotifySettingsChanged(SettingItem? item = null) { }
     public void Dispose() { }
 }

@@ -68,10 +68,10 @@ public class MapperMenuTests
         Assert.Equal(["Move…", "Move Rooms to Zone…", "Merge Rooms", "---", "Delete", "---", "Add Link", "Add Room", "---", "Find Room", "---",
             "Portals…", "Link Kinds…", "Room Types…", "Room Properties…", "Map Properties…"], Headers(Top(panel, "Edit")));
         Assert.Equal(["Toolbars", "Grid", "Show Panels", "Drag to Select Rooms", "---", "Zoom In", "Zoom Out", "Normal Size", "---",
-            "Center on Selected Room", "Center on Current Room", "---", "Spreadsheet View…", "Room Properties Pane", "---", "Stay on Top"], Headers(Top(panel, "View")));
+            "Centre on Selected Room", "Centre on Current Room", "---", "Spreadsheet View…", "Room Properties Pane", "---", "Stay on Top"], Headers(Top(panel, "View")));
         Assert.Equal(["Main Toolbar", "Draw", "Tracking", "Room Name", "Zone"], Headers(Item(panel, "View", "Toolbars")));
         Assert.Equal(["Grid", "Snap to Grid"], Headers(Item(panel, "View", "Grid"))); // X/Y spacing: Map Properties
-        Assert.Equal(["New Zone…", "---", "Rename…", "Delete Zone…", "---", "Zone Script…", "Keyboard Creation", "Refresh"], Headers(Top(panel, "Zone")));
+        Assert.Equal(["New Zone…", "---", "Rename…", "Move Zone…", "Delete Zone…", "---", "Zone Script…", "Keyboard Creation", "Refresh"], Headers(Top(panel, "Zone")));
         Assert.Equal(["Speedwalk Mode", "---", "Recall", "Set Current Position", "---", "Set Recall Location", "Set Start Location",
             "Clear Start Location", "---", "Look (Reload Room Info)", "Find Location on MUD"], Headers(Top(panel, "Actions")));
         Assert.Equal(["Fast Mode", "Safe Mode", "Slow Mode"], Headers(Item(panel, "Actions", "Speedwalk Mode")));
@@ -485,6 +485,62 @@ public class MapperMenuTests
     }
 
     // ------------------------------------------------------------------ Zone
+
+    [AvaloniaFact]
+    public async Task Zones_are_made_inside_and_moved_into_other_zones()
+    {
+        await using var h = await LoopbackHarness.StartAsync();
+        h.MapperView.EditMode = true;
+        var vm = h.MapperView;
+        var map = h.Mapper.Map!;
+        async Task<MapZone> New(string name, MapZone? parent)
+        {
+            h.Windows.TextAnswers.Enqueue(name);
+            h.Windows.ZonePlaceDialog = p => p.Parent = p.Parents.Single(c => c.Zone?.Id == parent?.Id);
+            return (await vm.NewZoneAsync())!;
+        }
+        var city = await New("City", null);
+        var gardens = await New("Gardens", city);
+        var pond = await New("Pond", gardens);
+        var forest = await New("Forest", null);
+        Assert.Equal(city.Id, gardens.ParentId);
+        Assert.Equal(gardens.Id, pond.ParentId);
+        Assert.Equal(-1, forest.ParentId);
+
+        // Move Zone: the gardens go into the forest, and their pond with them; not into themselves or their pond.
+        vm.View.ShowZone(gardens.Id);
+        IReadOnlyList<ZoneChoice> offered = [];
+        h.Windows.ZonePlaceDialog = p =>
+        {
+            Assert.Equal(city.Id, p.ParentId);
+            offered = p.Parents;
+            p.Parent = p.Parents.Single(c => c.Zone?.Id == forest.Id);
+        };
+        Assert.True(await vm.MoveZoneAsync());
+        Assert.Null(offered[0].Zone);
+        Assert.DoesNotContain(offered, c => c.Zone?.Id == gardens.Id || c.Zone?.Id == pond.Id);
+        Assert.Equal(forest.Id, gardens.ParentId);
+        var names = vm.ZoneItems.Select(z => z.Name).ToList();
+        Assert.Equal(["Forest", "Gardens", "Pond"], names.GetRange(names.IndexOf("Forest"), 3));
+        Assert.Equal("Gardens", vm.SelectedZoneItem?.Name);
+
+        // To the top, then Undo.
+        h.Windows.ZonePlaceDialog = p => p.Parent = p.Parents[0];
+        Assert.True(await vm.MoveZoneAsync());
+        Assert.Equal(-1, gardens.ParentId);
+        map.Editor.Undo();
+        Assert.Equal(forest.Id, gardens.ParentId);
+
+        foreach (var place in new[] { ZonePlaceViewModel.ForNew(map.Database, city.Id), ZonePlaceViewModel.ForMove(map.Database, gardens) })
+        {
+            var window = new ZonePlaceWindow { DataContext = place };
+            window.Show();
+            Ui.Drain();
+            Assert.Equal(!place.IsNew, place.OkCommand.CanExecute(null));
+            using (var frame = window.CaptureRenderedFrame()!) TestShots.Save(frame, place.IsNew ? "zone-new.png" : "zone-move.png");
+            window.Close();
+        }
+    }
 
     [AvaloniaFact]
     public async Task Zone_menu_adds_renames_and_deletes_zones()

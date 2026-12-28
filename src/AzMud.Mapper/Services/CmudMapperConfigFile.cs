@@ -19,12 +19,16 @@ namespace AzMud.Mapper.Services;
 ///  57+n+m 1   PERL regular expression (1 = the pattern is a regex; INFERRED)
 ///  58+n+m 6   0
 /// </code>
-/// Version 211 files are three bytes shorter in an unknown place; the only sample is all zero (no configuration).
+/// Version 211 files (zMUD 7.21 and cMUD to 2009) are three bytes shorter, all after the prompt pattern: the regular expression
+/// flag follows it at once, and then there are four zeros (a zMUD 7.21 file, and the length of the blank sample).
 /// </summary>
 public sealed class CmudMapperConfigFile
 {
     /// <summary>The version byte of the 2021 (cMUD 3.34) sample, whose layout is decoded.</summary>
     public const int Version214 = 214;
+
+    /// <summary>The version byte of zMUD 7.21's files.</summary>
+    public const int Version211 = 211;
 
     private CmudMapperConfigFile() { }
 
@@ -43,6 +47,15 @@ public sealed class CmudMapperConfigFile
     /// <summary>The exit line keyword (Room Exits › Exit line keyword), empty when none or not decoded.</summary>
     public string ExitKeyword { get; private init; } = "";
 
+    /// <summary>
+    /// The exit line pattern (<see cref="MapperSettings.ExitPattern"/>) for <see cref="ExitKeyword"/>: any line with the
+    /// keyword, the exits being what follows it (<c>There are two obvious exits : north and south</c>). Null for no keyword
+    /// and for cMUD's default "exit", which <see cref="Tracking.TextCaptureOptions.DefaultExitPattern"/> is for.
+    /// </summary>
+    public string? ExitPattern => ExitKeyword.Trim() is { Length: > 0 } k && !k.Equals("exit", StringComparison.OrdinalIgnoreCase)
+        ? @"^.*?" + System.Text.RegularExpressions.Regex.Escape(k) + @"\w*\s*[:\-]?\s*(.*?)\s*\.?\s*$"
+        : null;
+
     /// <summary>The prompt trigger pattern (MUD Prompt › Prompt trigger pattern), empty when none or not decoded.</summary>
     public string PromptPattern { get; private init; } = "";
 
@@ -58,7 +71,7 @@ public sealed class CmudMapperConfigFile
         if (data.Length == 0) return null;
         var version = data[0];
         if (!data[1..].ContainsAnyExcept((byte)0)) return new CmudMapperConfigFile { Version = version, IsBlank = true };
-        if (version == Version214 && TryDecode214(data, out var decoded)) return decoded;
+        if (version is Version214 or Version211 && TryDecode(data, out var decoded)) return decoded;
         return new CmudMapperConfigFile { Version = version };
     }
 
@@ -75,7 +88,7 @@ public sealed class CmudMapperConfigFile
         }
     }
 
-    private static bool TryDecode214(ReadOnlySpan<byte> data, out CmudMapperConfigFile result)
+    private static bool TryDecode(ReadOnlySpan<byte> data, out CmudMapperConfigFile result)
     {
         result = null!;
         const int numbersAt = 1, flagsAt = numbersAt + 7 * 4, keywordAt = flagsAt + 10;
@@ -85,11 +98,13 @@ public sealed class CmudMapperConfigFile
         if (!TryString(data, keywordAt, out var keyword, out var next)) return false;
         var patternAt = next + 13;
         if (!TryString(data, patternAt, out var pattern, out next)) return false;
-        if (next + 8 != data.Length) return false; // the tail: 0, the PERL flag, six zeros
+        // The tail: 0, the PERL flag, six zeros; in version 211 the PERL flag, four zeros.
+        var regexAt = data[0] == Version214 ? next + 1 : next;
+        if (next + (data[0] == Version214 ? 8 : 5) != data.Length) return false;
         result = new CmudMapperConfigFile
         {
             Version = data[0], IsDecoded = true, Numbers = numbers, ExitKeyword = keyword, PromptPattern = pattern,
-            PromptIsRegex = data[next + 1] != 0,
+            PromptIsRegex = data[regexAt] != 0,
         };
         return true;
     }

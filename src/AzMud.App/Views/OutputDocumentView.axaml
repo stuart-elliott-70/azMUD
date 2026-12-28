@@ -77,6 +77,15 @@
       </DockPanel>
     </Border>
 
+    <!-- Triggers switched off (Options › Enable Triggers, the command line's button, #IGNORE): a red strip beside the command
+         line for as long as they are off; a click turns them on again. -->
+    <Button x:Name="TriggersOffBanner" DockPanel.Dock="{Binding CommandLineDock}" IsVisible="{Binding !TriggersEnabled}"
+            Command="{Binding ToggleTriggersCommand}" Focusable="False" Cursor="Hand" Background="#C80000" Foreground="White"
+            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="8,6" CornerRadius="0" BorderThickness="0">
+      <TextBlock Text="TRIGGERS ARE OFF: nothing automatic will run. Click here to turn them on." FontSize="16" FontWeight="Bold"
+                 TextWrapping="Wrap" TextAlignment="Center" />
+    </Button>
+
     <!-- Find in scrollback (⌘F) -->
     <Border DockPanel.Dock="Top" Classes="findBar" x:Name="FindBar" IsVisible="{Binding Find.IsOpen}">
       <DockPanel>

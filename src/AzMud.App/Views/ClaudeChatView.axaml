@@ -344,7 +344,7 @@
               <Button Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" ToolTip.Tip="Stop Claude" />
             </StackPanel>
             <TextBox Name="InputBox" Text="{Binding InputText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" MaxHeight="160"
-                     PlaceholderText="Describe what you want, or what to fix (e.g. “when I'm hungry, eat bread from my bag”) — Enter sends, ⇧Enter new line" />
+                     PlaceholderText="Describe what you want, or what to fix (e.g. “when I'm hungry, eat bread from my bag”) — Enter sends, Shift+Enter new line" />
           </DockPanel>
           <!-- The model and effort, as a drop-down (the same choices as ⋯): visible where the user looks while writing. -->
           <Button Name="ModelButton" Classes="modelPicker" HorizontalAlignment="Left" Padding="4,1"

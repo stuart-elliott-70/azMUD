@@ -264,6 +264,7 @@ public static class MainMenu
             Item("Command History…", vm.CommandHistoryCommand, PlatformInfo.IsMacOS ? Gesture(Key.Y) : Gesture(Key.H)),
             Item("Script Debugger", vm.ShowDebuggerCommand, Gesture(Key.D, KeyModifiers.Alt)),
             Item("Status Window", vm.ShowStatusWindowCommand),
+            Item("Timers…", vm.ShowTimersCommand),
             claudeAssistant,
             Separator(),
             Item("Statistics…", vm.StatisticsCommand),
@@ -299,12 +300,31 @@ public static class MainMenu
                     ToggleType = MenuItemToggleType.CheckBox, IsChecked = layout.IsFloating(tool),
                 });
             }
+            // The timers' windows are listed while they are closed too: picking one opens it.
+            foreach (var name in vm.Active.ClosedTimerWindows())
+            {
+                if (!named)
+                {
+                    named = true;
+                    panels.Items.Add(new NativeMenuItemSeparator());
+                    floating.Items.Add(new NativeMenuItemSeparator());
+                }
+                panels.Items.Add(new NativeMenuItem(name)
+                {
+                    Command = vm.TogglePanelCommand, CommandParameter = ToolIds.Window(name), ToggleType = MenuItemToggleType.CheckBox,
+                });
+                floating.Items.Add(new NativeMenuItem(name)
+                {
+                    Command = vm.ToggleFloatPanelCommand, CommandParameter = ToolIds.Window(name), ToggleType = MenuItemToggleType.CheckBox,
+                });
+            }
         }
         RebuildPanels();
 
         var layoutMenu = Menu(
             Check("Auto-save Layout", vm.ToggleAutoSaveLayoutCommand, nameof(MainWindowViewModel.AutoSaveLayout), () => vm.AutoSaveLayout),
             Check("Lock Layout", vm.ToggleLockLayoutCommand, nameof(MainWindowViewModel.IsLayoutLocked), () => vm.IsLayoutLocked),
+            Check("Button Bar Headers", vm.ToggleButtonBarHeadersCommand, nameof(MainWindowViewModel.ShowButtonBarHeaders), () => vm.ShowButtonBarHeaders),
             Check("Lock Buttons", vm.ToggleLockButtonsCommand, nameof(MainWindowViewModel.AreButtonsLocked), () => vm.AreButtonsLocked),
             Check("Main Toolbar", vm.ToggleToolbarCommand, nameof(MainWindowViewModel.ShowToolbar), () => vm.ShowToolbar),
             // cMUD's command line is a toolbar docked at the bottom of the window, or moved to the top.
@@ -385,6 +405,7 @@ public static class MainMenu
             // azMUD's own user guide.
             Help("Getting Started", "Getting started"),
             Help("Importing from cMUD and zMUD", "Importing from cMUD and zMUD"),
+            Help("Timers", "Timers"),
             Help("Differences from cMUD", "Differences from cMUD"),
             Separator(),
             Help("Language Reference", "zScript language reference"),

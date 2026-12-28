@@ -283,6 +283,13 @@ Language features (parser and interpreter) are covered by the tests in `tests/Az
 | #ELSEIF | `#ELSEIF (cond) {cmds}` after an `#IF` |
 | #GMCP | same as `#SENDGMCP` |
 | #CLAUDE | `#CLAUDE [text]`: the Claude assistant's pane, with an optional message for Claude (azMUD's own) |
+| #COUNTDOWN |  |
+| #SETTIMER |  |
+| #STARTTIMER |  |
+| #PAUSETIMER |  |
+| #STOPTIMER |  |
+| #RESETTIMER |  |
+| #DELETETIMER |  |
 | #RUN |  |
 | #ROOMKIND |  |
 | #UNROOMKIND |  |
@@ -529,6 +536,7 @@ Language features (parser and interpreter) are covered by the tests in `tests/Az
 | Function | Notes |
 |---|---|
 | %connected | azMUD extension: 1 if the session is connected |
+| %countdown | azMUD's: the seconds a #COUNTDOWN timer has left |
 | %date | azMUD extension (zMUD compatibility): the date, formatted like %time (default: short date) |
 | %reverse | azMUD extension: reverses a string |
 | %roomdonotenter | Do Not Enter: paths avoid the room unless it is where they go (its cost is 2147483647); a second argument (1 or 0) sets it (Edit map) |

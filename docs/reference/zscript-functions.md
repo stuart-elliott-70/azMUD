@@ -680,6 +680,17 @@ The DB marks len as required, but the help says it may be omitted.
 
 Example: with `ToDo = {kill orc|kill goblin|kill orc}`, `#LOOPDB %countlist(@ToDo) {#SHOW %key %val}` displays `kill orc 2` then `kill goblin 1`.
 
+### %countdown
+**Syntax:** `%countdown(name[, seconds])`
+
+azMUD's: the whole seconds a timer (`#SETTIMER`) has left. 0 when it is stopped or done, and -1 when there is no timer of that name. A second argument sets the time left: a stopped or finished timer starts with it, a paused one stays paused, and 0 ends a running one, so its action runs.
+
+- `#IF (%countdown(Shield) > 0) {#ECHO Shield holds.} {cast shield}`
+- `#SHOW Shield: %countdown(Shield) seconds`
+- `#CALL %countdown(Shield, 45)` sets it to 45 seconds.
+
+See also: [Timers](Timers), `#SETTIMER`, `#COUNTDOWN`.
+
 ### %crtonl
 **Syntax:** `%crtonl(s)`
 

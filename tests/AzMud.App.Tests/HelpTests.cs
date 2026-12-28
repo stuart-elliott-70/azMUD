@@ -20,7 +20,7 @@ public class HelpTests
     {
         var library = HelpLibrary.Default;
         var guide = library.Topics.Where(t => t.Book == HelpLibrary.GuideBook).Select(t => t.Title).ToList();
-        foreach (var title in new[] { "Welcome to azMUD", "Getting started", "Importing from cMUD and zMUD", "The mapper", "Differences from cMUD" })
+        foreach (var title in new[] { "Welcome to azMUD", "Getting started", "Importing from cMUD and zMUD", "The mapper", "Timers", "Differences from cMUD" })
             Assert.Contains(title, guide);
         Assert.Equal(HelpLibrary.GuideBook, library.FindExact("getting started")!.Book);
         Assert.Equal("#ALIAS", library.FindExact("#al")!.Title); // commands as cMUD finds them
@@ -37,6 +37,23 @@ public class HelpTests
                 if (code.Groups[1].Value is not ("#commands" or "%functions"))
                     Assert.True(library.FindExact(code.Groups[1].Value) is not null, $"{topic.Title}: {code.Groups[1].Value}");
         }
+    }
+
+    [Fact]
+    public void The_timer_commands_have_entries_that_lead_to_each_other_and_to_the_guide()
+    {
+        var library = HelpLibrary.Default;
+        string[] names = ["#SETTIMER", "#STARTTIMER", "#PAUSETIMER", "#STOPTIMER", "#RESETTIMER", "#DELETETIMER", "#COUNTDOWN", "%countdown"];
+        var guide = library.FindExact("Timers")!;
+        Assert.Equal(HelpLibrary.GuideBook, guide.Book);
+        foreach (var name in names)
+        {
+            var topic = library.FindExact(name)!;
+            Assert.Equal(name, topic.Title);
+            Assert.Contains("[Timers](Timers)", topic.Body);
+            Assert.Contains($"`{name}`", guide.Body);
+        }
+        Assert.Equal("#TIMER", library.FindExact("#TIMER")!.Title); // the tick timer
     }
 
     [Fact]
@@ -93,6 +110,16 @@ public class HelpTests
         window.MouseUp(at, MouseButton.Left);
         Ui.Drain();
         Assert.Equal("Getting started", help.SelectedTopic!.Title);
+
+        help.Show("Timers");
+        Ui.Drain();
+        Assert.Contains(window.Links, l => l.Target == "#SETTIMER");
+        using (var shot = window.CaptureRenderedFrame()) TestShots.Save(shot!, "help-timers.png");
+        help.Show("#SETTIMER");
+        Ui.Drain();
+        Assert.Contains(window.Links, l => l.Target == "Timers");
+        using (var shot = window.CaptureRenderedFrame()) TestShots.Save(shot!, "help-settimer.png");
+        help.Show("Getting started");
 
         // A command's topic links the other commands and functions it names; Back is a button and a key.
         help.Show("#ALIAS");

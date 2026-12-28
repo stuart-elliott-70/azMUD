@@ -7,9 +7,8 @@ namespace AzMud.App.Views;
 
 /// <summary>
 /// The main window's position and size across launches (cMUD's <c>WindowLeft</c>, <c>WindowTop</c>,
-/// <c>WindowWidth</c>, <c>WindowHeight</c>; azMUD's <c>RestoreWindow</c> switches it off): saved as the window closes and
-/// applied before it opens. A position no screen shows any more (a disconnected monitor) is not used, so the window
-/// never opens off screen.
+/// <c>WindowWidth</c>, <c>WindowHeight</c>; azMUD's <c>RestoreWindow</c> switches it off): saved as the window closes. The
+/// window always opens maximised on the primary monitor; the saved size is the one it has when it is restored.
 /// </summary>
 public static class WindowPlacement
 {
@@ -20,21 +19,32 @@ public static class WindowPlacement
         return v[2] < 200 || v[3] < 150 ? null : (v[0], v[1], v[2], v[3]);
     }
 
-    /// <summary>Applies the saved bounds to <paramref name="window"/> (before it is shown) when <c>RestoreWindow</c> is on.</summary>
+    /// <summary>
+    /// Opens <paramref name="window"/> (before it is shown) maximised on the primary monitor, whichever monitor it was on
+    /// when azMUD last closed. Its size when it is restored is the saved one, if any, centred on that monitor.
+    /// </summary>
     public static bool Restore(Window window, PreferenceService prefs)
     {
-        if (!prefs.GetBool("RestoreWindow", null) || Saved(prefs) is not { } b) return false;
-        window.Width = Math.Max(window.MinWidth, b.Width);
-        window.Height = Math.Max(window.MinHeight, b.Height);
-        var position = new PixelPoint(b.Left, b.Top);
-        if (IsOnScreen(window, position, b.Width))
+        if (!prefs.GetBool("RestoreWindow", null)) return false;
+        if (Saved(prefs) is { } b)
         {
-            window.WindowStartupLocation = WindowStartupLocation.Manual;
-            window.Position = position;
+            window.Width = Math.Max(window.MinWidth, b.Width);
+            window.Height = Math.Max(window.MinHeight, b.Height);
         }
-        if (prefs.GetBool("WindowMaximized", null)) window.WindowState = WindowState.Maximized;
+        if (window.Screens?.Primary is { } primary)
+        {
+            // Windows maximises a window on the monitor its normal position is on.
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Position = CentredOn(primary.WorkingArea, window.Width, window.Height, primary.Scaling);
+        }
+        window.WindowState = WindowState.Maximized;
         return true;
     }
+
+    /// <summary>The position (pixels) that centres a window of this size (DIPs) in <paramref name="area"/>, its title bar inside it.</summary>
+    internal static PixelPoint CentredOn(PixelRect area, double width, double height, double scaling) => new(
+        area.X + Math.Max(0, (area.Width - (int)(width * scaling)) / 2),
+        area.Y + Math.Max(0, (area.Height - (int)(height * scaling)) / 2));
 
     /// <summary>Saves <paramref name="window"/>'s bounds (as it closes). A maximised window keeps its normal bounds.</summary>
     public static void Save(Window window, PreferenceService prefs)
@@ -48,14 +58,5 @@ public static class WindowPlacement
                 edits.Add(new PreferenceEdit(prefs.Definition(PreferenceCatalog.WindowBoundsIds[i]), null, values[i].ToString(CultureInfo.InvariantCulture)));
         }
         prefs.Apply(edits);
-    }
-
-    private static bool IsOnScreen(Window window, PixelPoint position, int width)
-    {
-        var screens = window.Screens?.All;
-        if (screens is not { Count: > 0 }) return true; // nothing to check against (headless)
-        // The title bar must be on a screen: its middle, a little below the top edge.
-        var probe = new PixelPoint(position.X + Math.Max(40, width / 2), position.Y + 10);
-        return screens.Any(s => s.WorkingArea.Contains(probe));
     }
 }

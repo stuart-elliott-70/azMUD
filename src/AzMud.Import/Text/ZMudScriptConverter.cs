@@ -128,6 +128,15 @@ internal sealed partial class ZMudScriptConverter(Action<CompatibilityIssueKind,
     [GeneratedRegex(@"^\{?\s*%[A-Za-z0-9]{1,2}\s*\}?$")]
     private static partial Regex BareParameterLine();
 
+    [GeneratedRegex(@"(?<head>%btncol\(\s*[^(),]+,)(?<back>[^(),]+),(?<fore>[^(),]+)\)", RegexOptions.IgnoreCase)]
+    private static partial Regex ButtonColors();
+
+    [GeneratedRegex(@"""(%\d{1,2}|@[A-Za-z_][A-Za-z0-9_]*)""")]
+    private static partial Regex QuotedReference();
+
+    [GeneratedRegex(@"""[^""]*(?:%\d|@[A-Za-z_])[^""]*""")]
+    private static partial Regex QuotedExpansion();
+
     private string ConvertStatement(string statement, bool inputTrigger)
     {
         var lead = 0;
@@ -158,6 +167,12 @@ internal sealed partial class ZMudScriptConverter(Action<CompatibilityIssueKind,
             Report(CompatibilityIssueKind.Warning, "zMUD's delayed expansion (%%1, @@var): cMUD reverses %1 and %%1 in settings made by scripts and has no @@var. Turn on Preferences › Scripting › \"zMUD compatibility: %1 and %%1 in settings made by scripts\", or use named arguments, e.g. #ALIAS make($spell) {#ALIAS $spell($target) {cast $spell $target}}.");
         if (body.Contains("%lastcom", StringComparison.OrdinalIgnoreCase))
             Report(CompatibilityIssueKind.Info, "%lastcom is only set when text is sent to the MUD in cMUD; %lastinput is the last command line.");
+
+        if (ButtonColors().IsMatch(body))
+        {
+            body = ButtonColors().Replace(body, "${head}${fore},${back})");
+            Report(CompatibilityIssueKind.Converted, "%btncol's colours swapped: zMUD's order is background, text; cMUD's is text, background.");
+        }
 
         string converted;
         if (body[0] == '#') converted = ConvertCommand(body, inputTrigger);
@@ -343,6 +358,14 @@ internal sealed partial class ZMudScriptConverter(Action<CompatibilityIssueKind,
     /// </summary>
     public string ConvertExpression(string expr)
     {
+        // zMUD put the value into the text before it read the expression, so "%2"="" compared %2; cMUD expands nothing in quotes (KB 2628).
+        if (QuotedReference().IsMatch(expr))
+        {
+            expr = QuotedReference().Replace(expr, "$1");
+            Report(CompatibilityIssueKind.Converted, "\"%1\" and \"@var\" in expressions changed to %1 and @var: cMUD expands nothing inside quotes.");
+        }
+        if (QuotedExpansion().IsMatch(expr))
+            Report(CompatibilityIssueKind.Warning, "an expression has %1 or @var inside a quoted text: zMUD expanded it, cMUD does not. Use %concat(\"text\",@var).");
         var sb = new StringBuilder(expr.Length + 4);
         var braces = 0;
         var quote = false;

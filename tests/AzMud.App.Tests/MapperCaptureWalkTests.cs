@@ -266,6 +266,25 @@ public class MapperCaptureWalkTests
     }
 
     [AvaloniaFact]
+    public async Task A_fast_WALK_in_Map_mode_keeps_the_marker_at_its_last_room()
+    {
+        await using var h = await LoopbackHarness.StartAsync();
+        h.MapperView.Mode = MapperMode.Map; // rooms that arrive without a move can relocate the marker
+        h.MapperView.WalkMode = WalkMode.Fast;
+        h.Mud.ResponseDelay = TimeSpan.FromMilliseconds(30);
+        var map = h.Mapper.Map!;
+        var rooms = new List<int>();
+        map.Tracker.CurrentRoomChanged += (_, e) => rooms.Add(e.CurrentRoomId);
+
+        h.ViewModel.Input.Submit($"#walk {h.Key(1015)}");
+        await Ui.WaitUntil(() => h.Mud.CurrentVnum == 1015 && map.Tracker.IgnoredRoomInfo == 0, what: "the walk's rooms have arrived");
+
+        Assert.Equal([h.Key(1015)], rooms); // not back along the path
+        h.ViewModel.Input.Submit("s"); // the next move is tracked again
+        await Ui.WaitUntil(() => h.CurrentVnum == h.Mud.CurrentVnum && h.CurrentVnum != 1015, what: "the next move");
+    }
+
+    [AvaloniaFact]
     public async Task RUN_walks_with_the_run_command_and_WALK_a_line_per_step()
     {
         await using var h = await LoopbackHarness.StartAsync();

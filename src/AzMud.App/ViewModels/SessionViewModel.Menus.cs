@@ -123,9 +123,23 @@ public sealed partial class SessionViewModel
         {
             if (Client?.Client.Triggers is not { } triggers || triggers.IgnoreTriggers == !value) return;
             triggers.IgnoreTriggers = !value;
+            _triggersShownEnabled = value;
             OnPropertyChanged();
             StatusText = value ? "Triggers enabled." : "Triggers disabled (#IGNORE): no trigger runs until they are enabled again.";
         }
+    }
+
+    private bool _triggersShownEnabled = true;
+
+    /// <summary>
+    /// #IGNORE (or a script) switches the triggers without the property's setter: shows the change in the menu, the command
+    /// line's button and the "triggers are off" strip. Called by the status timer.
+    /// </summary>
+    internal void SyncTriggersEnabled()
+    {
+        if (TriggersEnabled == _triggersShownEnabled) return;
+        _triggersShownEnabled = TriggersEnabled;
+        OnPropertyChanged(nameof(TriggersEnabled));
     }
 
     // ------------------------------------------------------------------ Actions › Send File To Server, Execute Script

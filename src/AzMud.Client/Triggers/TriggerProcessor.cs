@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using AzMud.Client.Ansi;
 using AzMud.Core.Model;
@@ -706,6 +707,14 @@ public sealed class TriggerProcessor : ITriggerControl
     /// <summary>cMUD "line color": the first character of the line has this foreground colour.</summary>
     private bool LineStartsIn(StyledLine line, string spec)
     {
+        if (int.TryParse(spec, NumberStyles.Integer, CultureInfo.InvariantCulture, out var attribute) && attribute > 15)
+        {
+            // A zMUD colour attribute (line=71): text + 16 × background, and the background counts too.
+            var style = line.StyleAt(0);
+            var text = style.Foreground.IsDefault ? _encoder.Palette[7] : style.Foreground;
+            var back = style.Background.IsDefault ? _encoder.Palette[0] : style.Background;
+            return text == _encoder.Palette[CmudColors.AnsiIndexOfDos(attribute & 15)] && back == _encoder.Palette[CmudColors.AnsiIndexOfDos((attribute >> 4) & 7)];
+        }
         if (!CmudColors.TryParse(spec, _encoder.Palette, out var wanted)) return true; // unknown colour: do not filter
         var fg = line.StyleAt(0).Foreground;
         if (fg.IsDefault) fg = _encoder.Palette[7];

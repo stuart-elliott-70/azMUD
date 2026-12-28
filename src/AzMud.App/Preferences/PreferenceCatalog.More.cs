@@ -31,7 +31,7 @@ public sealed partial class PreferenceCatalog
     /// <summary>How long the splash screen shows at startup, in seconds (0: not at all). Hidden: no editor in the app.</summary>
     public const string SplashSecondsId = "SplashSeconds";
 
-    public const int DefaultSplashSeconds = 5;
+    public const int DefaultSplashSeconds = 0;
 
     /// <summary>The app icon azMUD shows while it runs (an id of <see cref="AppIcons.All"/>).</summary>
     public const string AppIconId = "AppIcon";
@@ -54,11 +54,11 @@ public sealed partial class PreferenceCatalog
     private static void More(List<PreferenceDefinition> l)
     {
         // ---------------------------------------------------------- User Interface › Window options
-        l.Add(new("RestoreWindow", "User Interface", "Window options", "Restore the window's position and size", PreferenceKind.Bool, "1")
+        l.Add(new("RestoreWindow", "User Interface", "Window options", "Open maximised on the primary monitor", PreferenceKind.Bool, "1")
         {
             AppStorage = AppSlot.Value("RestoreWindow"),
             Target = PreferenceTarget.App,
-            Help = "The main window opens where and as large as it was when azMUD last closed (cMUD's WindowTop, WindowLeft, WindowWidth and WindowHeight).",
+            Help = "The main window opens maximised on the primary monitor and keeps the size it has when it is not maximised (cMUD's WindowWidth and WindowHeight).",
             Keywords = "window position size bounds",
         });
         l.Add(new("RestoreSessions", "User Interface", "Window options", "Reopen the sessions that were open when azMUD quit", PreferenceKind.Bool, "0")
@@ -89,6 +89,14 @@ public sealed partial class PreferenceCatalog
             Target = PreferenceTarget.App,
             Help = "cMUD's Layout › Lock Layout: the panels cannot be dragged, docked elsewhere or floated until it is unlocked.",
             Keywords = "layout dock panels lock",
+        });
+        l.Add(new("ButtonBarHeaders", "User Interface", "Window options", "Show a header over a button bar when the mouse is there", PreferenceKind.Bool, "0")
+        {
+            AppStorage = AppSlot.Value("ButtonBarHeaders"),
+            Target = PreferenceTarget.App,
+            Help = "The header is for dragging a button bar or the status line to another place, and covers its buttons meanwhile. " +
+                   "Layout › Button Bar Headers turns it on and off; a locked layout never has it.",
+            Keywords = "layout buttons toolbar header title hover",
         });
         // cMUD's system menu (every window's): Stay on Top and Transparency. azMUD's Window menu has both for the main window.
         l.Add(new("StayOnTop", "User Interface", "Window options", "Keep the main window above azMUD's other windows (Stay on Top)", PreferenceKind.Bool, "0")

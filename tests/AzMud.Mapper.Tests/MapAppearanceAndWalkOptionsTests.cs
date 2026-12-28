@@ -342,6 +342,79 @@ public sealed class MapAppearanceAndWalkOptionsTests
             Assert.Equal(Colors.White, Pixel(bmp, 200 - 24, 200)); // a clear link is not drawn
     });
 
+    [Fact]
+    public Task Classic_zmud_look_draws_rooms_with_a_raised_edge_and_links_one_pixel_wide() => Ui(() =>
+    {
+        var db = MapDatabase.Load(TestMaps.Grid());
+        var vm = new MapViewModel { Database = db, FollowCurrentRoom = false };
+        vm.ShowZone(1);
+        vm.Scale = 0.2; // 24px rooms on a 48px grid
+        vm.Center = new Point(240, 240);
+        vm.Settings = MapRenderSettings.FromPreferences(new MapPreferences { ClassicLook = true });
+        using var bmp = MapImageExporter.Render(vm, new PixelSize(400, 400));
+        // The room at the centre spans 188..212: white top and left edge, grey bottom and right edge, silver inside.
+        Assert.Equal(Colors.White, Pixel(bmp, 200, 188));
+        Assert.Equal(Colors.White, Pixel(bmp, 188, 200));
+        Assert.Equal(Color.FromRgb(160, 160, 160), Pixel(bmp, 200, 211));
+        Assert.Equal(Color.FromRgb(160, 160, 160), Pixel(bmp, 211, 200));
+        Assert.Equal(Color.FromRgb(192, 192, 192), Pixel(bmp, 200, 200));
+        // The link west of it, along y=200, is one pixel of black.
+        var dark = Enumerable.Range(195, 11).Count(y => Pixel(bmp, 200 - 24, y).R < 128);
+        Assert.Equal(1, dark);
+    });
+
+    [Fact]
+    public Task Classic_zmud_look_marks_zone_links_outlines_other_levels_and_keeps_labels_readable() => Ui(() =>
+    {
+        var db = MapDatabase.Load(TestMaps.Grid());
+        var other = db.CreateZone("Elsewhere");
+        var editor = new AzMud.Mapper.Editing.MapEditor(db);
+        var far = editor.AddRoom(other.Id, 0, 0, 0);
+        var above = editor.AddRoom(1, 240, 1200, 1);
+        var alone = editor.AddRoom(1, 1200, 240, 0);
+        editor.LinkRooms(alone.Id, MapDir.East, far.Id, MapDir.West, twoWay: false, tested: true);
+        var vm = new MapViewModel { Database = db, FollowCurrentRoom = false, Scale = 0.2 };
+        vm.ShowZone(1);
+        vm.Level = 0;
+        vm.Settings = MapRenderSettings.FromPreferences(new MapPreferences { ClassicLook = true, FillAbove = true });
+        vm.Center = new Point(alone.X, alone.Y);
+        using (var bmp = MapImageExporter.Render(vm, new PixelSize(400, 400)))
+            Assert.True(Pixel(bmp, 200 + 12 + 10, 200 - 3).R < 128); // the square at the link's end, off the link's own row
+        vm.Center = new Point(above.X, above.Y);
+        using (var bmp = MapImageExporter.Render(vm, new PixelSize(400, 400)))
+        {
+            Assert.Equal(Colors.White, Pixel(bmp, 200, 200)); // not filled
+            Assert.NotEqual(Colors.White, Pixel(bmp, 200, 188)); // its outline
+        }
+        // Text grows with the map in the azMUD style, and stops at its own size in zMUD's.
+        Assert.Equal(26.7, MapRenderer.FontSizePx(10, 0.2, new MapRenderSettings()), 1);
+        Assert.Equal(13.3, MapRenderer.FontSizePx(10, 0.2, vm.Settings), 1);
+        Assert.Equal(6.7, MapRenderer.FontSizePx(10, 0.05, vm.Settings), 1);
+    });
+
+    [Theory]
+    [InlineData(40.0, 0.0)]
+    [InlineData(40.0, 0.3)]
+    [InlineData(37.3, 0.0)]
+    [InlineData(20.0, 0.0)]
+    [InlineData(-31.6, 0.7)]
+    public Task Classic_zmud_diagonal_links_are_one_pixel_per_row(double dx, double offset) => Ui(() =>
+    {
+        // An aliased 1-pixel stroke covers two pixels in some rows of a diagonal (it is about 1.4 pixels across);
+        // the classic look draws links pixel by pixel instead.
+        using var bmp = new RenderTargetBitmap(new PixelSize(100, 60));
+        using (var ctx = bmp.CreateDrawingContext())
+        {
+            ctx.FillRectangle(Brushes.White, new Rect(0, 0, 100, 60));
+            MapRenderer.DrawPixelLine(ctx, Brushes.Black, new Point(50 + offset, 5.5), new Point(50 + offset + dx, 45.5));
+        }
+        for (var y = 0; y < 60; y++)
+        {
+            var dark = Enumerable.Range(0, 100).Count(x => Pixel(bmp, x, y).R < 128);
+            Assert.True(y is >= 5 and <= 45 ? dark >= 1 && dark <= 1 + (int)Math.Abs(dx / 40) : dark == 0, $"row {y}: {dark} dark pixels");
+        }
+    });
+
     private static Color Pixel(RenderTargetBitmap bmp, int x, int y)
     {
         var buffer = new byte[4];

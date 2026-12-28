@@ -266,6 +266,17 @@ public static class ButtonAppearance
         return (Size(item.GetExtension("button.width")), Size(item.GetExtension("button.height")));
     }
 
+    /// <summary>Sets the fixed size in pixels; 0 leaves that side automatic, and both 0 turn Auto Size on.</summary>
+    public static void SetFixedSize(SettingItem item, double width, double height)
+    {
+        item.SetExtension("button.autoSize", width > 0 || height > 0 ? "false" : null);
+        item.SetExtension("button.width", SizeText(width));
+        item.SetExtension("button.height", SizeText(height));
+    }
+
+    private static string? SizeText(double size) =>
+        size > 0 ? ((int)Math.Min(Math.Round(size), 2000)).ToString(CultureInfo.InvariantCulture) : null;
+
     private static double Size(string? text) =>
         double.TryParse(text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && d > 0 ? Math.Min(d, 2000) : 0;
 

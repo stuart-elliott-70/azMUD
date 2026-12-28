@@ -1062,10 +1062,14 @@ public sealed partial class ZScriptEngine : IScriptEngine, ICommandProcessor, IP
         if (!State.StatusShown.TryGetValue("\0line", out var shown) || shown != status)
         {
             State.StatusShown["\0line"] = status;
+            StatusLineText = status;
             host.SetStatus(status);
         }
         if (anyWindow) SetStatusItem(StatusWindowId, string.Join("\n", window));
     }
+
+    /// <summary>The status items' texts in one line, as last given to the host's status text; null before the first.</summary>
+    public string? StatusLineText { get; private set; }
 
     /// <summary>Sends a status item to the UI when its text changed.</summary>
     private void SetStatusItem(string id, string text)

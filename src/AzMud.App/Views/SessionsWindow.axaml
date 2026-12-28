@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:svc="using:AzMud.App.Services"
         xmlns:vm="using:AzMud.App.ViewModels"
         x:Class="AzMud.App.Views.SessionsWindow"
         x:DataType="vm:SessionsViewModel"
@@ -91,7 +92,7 @@
         <TextBlock Classes="detail" Text="This session is protected: unlock it to see or change its properties." TextWrapping="Wrap"
                    HorizontalAlignment="Center" />
         <Button x:Name="UnlockButton" Content="Unlock…" Command="{Binding UnlockSelectedCommand}" HorizontalAlignment="Center" Classes="accent"
-                ToolTip.Tip="Touch ID or your Mac's password (elsewhere, the session's password)" />
+                ToolTip.Tip="{svc:PerPlatform Mac='Touch ID or your Mac&#8217;s password', Other='The session&#8217;s password'}" />
       </StackPanel>
       <Panel IsVisible="{Binding ShowDetails}">
       <StackPanel DataContext="{Binding SelectedProfile}" x:DataType="vm:ProfileItemViewModel" Spacing="10">
@@ -133,7 +134,7 @@
           <StackPanel Grid.Row="6" Grid.Column="1" Spacing="4">
             <CheckBox IsChecked="{Binding SavePassword}" IsEnabled="{Binding CanSavePassword}" Content="{Binding SavePasswordText}" />
             <CheckBox x:Name="PromptPasswordBox" IsChecked="{Binding PromptPassword}" IsEnabled="{Binding CanPromptPassword}" Content="Prompt for password"
-                      ToolTip.Tip="Ask before this session is opened or its properties are shown: Touch ID or your Mac's password (elsewhere, the session's password)" />
+                      ToolTip.Tip="{svc:PerPlatform Mac='Ask before this session is opened or its properties are shown: Touch ID or your Mac&#8217;s password', Other='Ask for the session&#8217;s password before this session is opened or its properties are shown'}" />
             <TextBlock Classes="detail" Text="{Binding PasswordNote}" TextWrapping="Wrap" IsVisible="{Binding PasswordUnreadable}" />
           </StackPanel>
 
@@ -181,7 +182,7 @@
           <Button x:Name="RevertButton" Content="Revert" Command="{Binding RevertCommand}"
                   ToolTip.Tip="Throw away the changes to this session (a new session is removed)" />
           <Button x:Name="SaveButton" Content="Save" Command="{Binding SaveCommand}"
-                  ToolTip.Tip="Save the changes to this session (⌘S / Ctrl+S)" />
+                  ToolTip.Tip="{svc:Keys 'Save the changes to this session (⌘S)'}" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
           <Button Content="Close" Command="{Binding CloseCommand}" IsCancel="True" />

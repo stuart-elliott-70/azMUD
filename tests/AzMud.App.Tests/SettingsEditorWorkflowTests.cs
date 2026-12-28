@@ -508,6 +508,40 @@ public class SettingsEditorWorkflowTests
         Assert.Equal("fb", Assert.Single(PackageLoader.Loaded(p)).Children.Single().Name);
     }
 
+    [AvaloniaFact]
+    public void ButtonAndGaugeSize_AreEditable_AndZeroIsAutomatic()
+    {
+        var p = new Profile();
+        var button = p.Root.Add(new AzMud.Core.Model.Button { Caption = "Kill" });
+        var gauge = p.Root.Add(new Gauge { Caption = "Bark Skin", ValueExpression = "1", MaxExpression = "1" });
+        var r = new Rig(p);
+
+        var b = (ButtonNodeViewModel)r.Editor.NodeOf(button)!;
+        Assert.Equal((0m, 0m), (b.Width!.Value, b.Height!.Value));
+        b.Height = 24;
+        var g = (GaugeNodeViewModel)r.Editor.NodeOf(gauge)!;
+        g.Width = 120;
+        r.Editor.Save();
+        Assert.Equal((0, 24), ButtonAppearance.FixedSize(button));
+        Assert.Equal((120, 0), ButtonAppearance.FixedSize(gauge));
+
+        ((ButtonNodeViewModel)r.Editor.NodeOf(button)!).Height = 0;
+        r.Editor.Save();
+        Assert.Equal((0, 0), ButtonAppearance.FixedSize(button));
+        Assert.Null(button.GetExtension("button.autoSize"));
+    }
+
+    [Fact]
+    public void GaugeOnAButtonBar_ShowsItsCaptionAlone_AndTheValueInItsToolTip()
+    {
+        var gauge = new GaugeViewModel("g");
+        gauge.Set("Bark Skin", 1, 1, GaugeViewModel.DefaultColor, null);
+        Assert.Equal("Bark Skin", gauge.BarText);
+        Assert.Equal("Bark Skin 1/1", gauge.ToolTip);
+        gauge.Set("", 5, 15, GaugeViewModel.DefaultColor, null);
+        Assert.Equal("5/15", gauge.BarText);
+    }
+
     // ------------------------------------------------------------------ Compiled Code, XML
 
     [AvaloniaFact]

@@ -37,7 +37,26 @@ public sealed record ZMudPathRecord(string Name, string Value, string Class, boo
 /// A trigger. <see cref="Type"/> is cMUD's trigger state type (0 pattern, 2 alarm, ...; <see cref="Cmud.CmudTriggerStateType"/>);
 /// the old layout has no type (0).
 /// </summary>
-public sealed record ZMudTriggerRecord(string Pattern, string Value, string Class, bool Enabled, bool OnNewline, bool OnPrompt, int Type);
+public sealed record ZMudTriggerRecord(string Pattern, string Value, string Class, bool Enabled, bool OnNewline, bool OnPrompt, int Type)
+{
+    /// <summary>The pattern is a regular expression (<c>#REGEX</c>).</summary>
+    public bool Regex { get; init; }
+
+    /// <summary>Other triggers fire on what this one shows; off is the <c>notrig</c> option.</summary>
+    public bool TriggerOnTrigger { get; init; } = true;
+
+    /// <summary>The <c>case</c> option.</summary>
+    public bool CaseSensitive { get; init; }
+
+    /// <summary>The <c>verbatim</c> option.</summary>
+    public bool Verbatim { get; init; }
+
+    /// <summary>The <c>color</c> option: the pattern is matched against the line with its ANSI codes.</summary>
+    public bool MatchColor { get; init; }
+
+    /// <summary>The <c>line=</c> colour (text + 16 × background) the line must start in, or null.</summary>
+    public int? LineColor { get; init; }
+}
 
 /// <summary>A speedwalk direction: its character, the reverse character, cMUD's map direction code and the commands.</summary>
 public sealed record ZMudDirectionRecord(char Character, char Reverse, int MapDirection, string Value, string Class, bool Enabled);
@@ -47,10 +66,68 @@ public sealed record ZMudDirectionRecord(char Character, char Reverse, int MapDi
 /// <see cref="Value"/> runs when it is pressed (turned on) and <see cref="OffValue"/> when it is turned off.
 /// </summary>
 public sealed record ZMudButtonRecord(string OnCaption, string Caption, string Text3, string Value, string OffValue, string Variable,
-    int Width, int Height, bool Toggle, string Image);
+    int Width, int Height, bool Toggle, string Image)
+{
+    /// <summary>The place on the panel, used when <see cref="AutoPosition"/> is off.</summary>
+    public int Left { get; init; }
+
+    /// <inheritdoc cref="Left"/>
+    public int Top { get; init; }
+
+    /// <summary>The caption decides the size; off, <see cref="ZMudButtonRecord.Width"/> and Height do.</summary>
+    public bool AutoSize { get; init; } = true;
+
+    /// <summary>The button goes after the previous one.</summary>
+    public bool AutoPosition { get; init; } = true;
+
+    /// <summary>The colour (text + 16 × background, 0 the default) of a push button, or of a toggle that is up.</summary>
+    public int OffColor { get; init; }
+
+    /// <summary>The colour of a toggle that is down.</summary>
+    public int OnColor { get; init; }
+
+    /// <summary>A gauge: the value expression (<see cref="ZMudButtonRecord.Text3"/>) is drawn as a bar.</summary>
+    public bool Gauge { get; init; }
+
+    /// <summary>The bar's colour (0 to 15).</summary>
+    public int GaugeColor { get; init; }
+
+    /// <summary>The bar's colour at or below <see cref="GaugeLow"/>.</summary>
+    public int GaugeLowColor { get; init; }
+
+    /// <summary>The gauge's maximum and low value (expressions).</summary>
+    public string GaugeMax { get; init; } = "";
+
+    /// <inheritdoc cref="GaugeMax"/>
+    public string GaugeLow { get; init; } = "";
+
+    /// <summary>The Explore, Stack and Inset options.</summary>
+    public bool Explore { get; init; }
+
+    /// <inheritdoc cref="Explore"/>
+    public bool Stack { get; init; }
+
+    /// <inheritdoc cref="Explore"/>
+    public bool Inset { get; init; }
+
+    /// <summary>The button's ID (<c>%btncol(ID, ...)</c>).</summary>
+    public string Id { get; init; } = "";
+
+    /// <summary>The button panel, 1 to 4.</summary>
+    public int Panel { get; init; } = 1;
+
+    /// <summary>The class path.</summary>
+    public string Class { get; init; } = "";
+
+    /// <summary>The button is enabled.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>The comment.</summary>
+    public string Comment { get; init; } = "";
+}
 
 /// <summary>The status line (<c>#STATUS</c>) and the text it showed when the file was saved.</summary>
-public sealed record ZMudStatusRecord(string Expression, string LastText);
+public sealed record ZMudStatusRecord(string Expression, string LastText, string Class = "", bool Enabled = true, string Comment = "");
 
 /// <summary>
 /// The settings decoded from a zMUD binary settings file (<c>*.MUD</c>): classes, macros, aliases, variables, paths,
@@ -63,7 +140,10 @@ public sealed class ZMudSettingsFile
     /// <summary>The file layout.</summary>
     public ZMudLayout Layout { get; init; }
 
-    /// <summary>The second byte of the current layout: 0 a character file, 2 <c>global.mud</c>, 3 a child window, 8 <c>default.mud</c> (INFERRED).</summary>
+    /// <summary>
+    /// The second byte of the current layout: 0 <c>Sample.mud</c>, 2 <c>global.mud</c>, 3 a child window, 8 <c>default.mud</c>, 9 a
+    /// character file saved by zMUD 7.21, so probably the version of the zMUD that saved the file (INFERRED).
+    /// </summary>
     public int FileKind { get; init; }
 
     /// <summary>The special characters (command <c>#</c>, separator <c>;</c>, variable <c>@</c>, ...), as stored.</summary>
@@ -99,14 +179,20 @@ public sealed class ZMudSettingsFile
     /// <summary>The buttons, in button-bar order.</summary>
     public List<ZMudButtonRecord> Buttons { get; } = new();
 
-    /// <summary>The status line, if the file has one.</summary>
-    public ZMudStatusRecord? Status { get; set; }
+    /// <summary>The first status line, if the file has one.</summary>
+    public ZMudStatusRecord? Status => StatusLines.Count > 0 ? StatusLines[0] : null;
+
+    /// <summary>The status lines (one a class, <c>#STATUS</c>).</summary>
+    public List<ZMudStatusRecord> StatusLines { get; } = new();
 
     /// <summary>
     /// Fixed bytes whose meaning is not known and that differ from every sample (e.g. a trigger option that no sample
     /// sets): "trigger ^foo: byte 4 = 01". The importer reports them so they can be decoded later.
     /// </summary>
     public List<string> UnknownBytes { get; } = new();
+
+    /// <summary>The first <see cref="FileKind"/> seen to write a trigger's Trigger on Trigger option; the older samples have 0 in every trigger.</summary>
+    private const int TriggerOnTriggerVersion = 9;
 
     /// <summary>Byte offset where decoding stopped (the first undecoded byte).</summary>
     public int DecodedLength { get; private set; }
@@ -186,14 +272,13 @@ public sealed class ZMudSettingsFile
         size = 0;
         for (var p = start; p + 9 < d.Length && p < start + 160; p++)
         {
-            // Int32 height: a small positive or negative number (the three high bytes all 00 or all FF).
-            var hi = d.Slice(p + 1, 3);
-            if (!(hi[0] == hi[1] && hi[1] == hi[2] && hi[0] is 0x00 or 0xFF)) continue;
+            // Int32: a small positive or negative number (60 and 300 seen).
+            if (BitConverter.ToInt32(d.Slice(p, 4)) is < -9999 or > 9999) continue;
             int n = d[p + 4];
             if (n is < 1 or > 31 || p + 5 + n + 3 > d.Length) continue;
             var ok = true;
             foreach (var c in d.Slice(p + 5, n))
-                if (!(c == ' ' || c is >= (byte)'0' and <= (byte)'9' || c is >= (byte)'A' and <= (byte)'Z' || c is >= (byte)'a' and <= (byte)'z'))
+                if (!(c is (byte)' ' or (byte)'-' or (byte)'_' or (byte)'.' || c is >= (byte)'0' and <= (byte)'9' || c is >= (byte)'A' and <= (byte)'Z' || c is >= (byte)'a' and <= (byte)'z'))
                 {
                     ok = false;
                     break;
@@ -278,11 +363,20 @@ public sealed class ZMudSettingsFile
             var cls = r.Str();
             var b = r.Bytes(Layout == ZMudLayout.Old ? 21 : 29);
             var type = Layout == ZMudLayout.Old ? 0 : BitConverter.ToInt32(b, 19);
-            Triggers.Add(new ZMudTriggerRecord(pattern, value, cls, Enabled: b[0] != 0, OnNewline: b[2] != 0, OnPrompt: b[6] != 0, type));
-            // Byte 3 is set on the one alarm seen; bytes 11–14 are -1 (perhaps "no line colour").
+            var line = BitConverter.ToInt32(b, 11);
+            Triggers.Add(new ZMudTriggerRecord(pattern, value, cls, Enabled: b[0] != 0, OnNewline: b[2] != 0, OnPrompt: b[6] != 0, type)
+            {
+                CaseSensitive = b[7] != 0,
+                MatchColor = b[8] != 0,
+                TriggerOnTrigger = b[9] != 0 || FileKind < TriggerOnTriggerVersion,
+                Verbatim = b[10] != 0,
+                LineColor = line >= 0 ? line : null,
+                Regex = Layout == ZMudLayout.Current && b[24] != 0,
+            });
+            // Byte 3 is set on the one alarm seen.
             Expect($"trigger \"{pattern}\"", b, Layout == ZMudLayout.Old
-                ? "?? 00 ?? ?? 00 00 ?? 00 00 00 00 ff ff ff ff 00 00 00 00 00 00"
-                : "?? 00 ?? ?? 00 00 ?? 00 00 00 00 ff ff ff ff 00 00 00 00 ?? ?? ?? ?? 00 00 01 00 00 00");
+                ? "?? 00 ?? ?? 00 00 ?? ?? ?? ?? ?? ?? ?? ?? ?? 00 00 00 00 00 00"
+                : "?? 00 ?? ?? 00 00 ?? ?? ?? ?? ?? ?? ?? ?? ?? 00 00 00 00 ?? ?? ?? ?? 00 ?? 01 00 00 00");
         }
 
         // 7. Directions: (character record)* 00.
@@ -309,9 +403,29 @@ public sealed class ZMudSettingsFile
             for (var i = 0; i < 6; i++) s[i] = r.Str();
             var b = r.Bytes(22);
             var image = r.Str();
-            var tail = r.Bytes(29);
+            var look = r.Bytes(7);
+            var barColor = r.U16();
+            var lowColor = r.U16();
+            var max = r.Str();
+            var low = r.Str();
+            var stack = r.U8() != 0;
+            var inset = r.U8() != 0;
+            var id = r.Str();
+            var panel = r.U16();
+            r.U16();
+            var cls = r.Str();
+            r.U8();
+            var enabled = r.U8() != 0;
+            var comment = r.Str();
             Buttons.Add(new ZMudButtonRecord(s[0], s[1], s[2], s[3], s[4], s[5],
-                Width: b[0] | b[1] << 8, Height: b[2] | b[3] << 8, Toggle: b[16] != 0, Image: image));
+                Width: b[0] | b[1] << 8, Height: b[2] | b[3] << 8, Toggle: b[16] != 0, Image: image)
+            {
+                Left = b[4] | b[5] << 8, Top = b[6] | b[7] << 8,
+                OffColor = b[12] | b[13] << 8, OnColor = b[14] | b[15] << 8,
+                AutoSize = b[17] != 0, AutoPosition = b[18] != 0,
+                Explore = look[0] != 0, Gauge = look[6] != 0, GaugeColor = barColor, GaugeLowColor = lowColor, GaugeMax = max, GaugeLow = low,
+                Stack = stack, Inset = inset, Id = id, Panel = panel, Class = cls, Enabled = enabled, Comment = comment,
+            });
         }
         if (marker != 2)
         {
@@ -320,14 +434,17 @@ public sealed class ZMudSettingsFile
             return;
         }
 
-        // 10. The status line: 01 expression last-text, or 00.
-        if (r.U8() == 1)
+        // 10. The status lines: (01 record)* 00.
+        while (r.Marker("status line list"))
         {
             var expr = r.Str();
             var last = r.Str();
-            Status = new ZMudStatusRecord(expr, last);
+            r.Str();
+            var cls = r.Str();
+            r.U8();
+            var enabled = r.U8() != 0;
+            StatusLines.Add(new ZMudStatusRecord(expr, last, cls, enabled, r.Str()));
         }
-        else r.Position--;
     }
 
     /// <summary>

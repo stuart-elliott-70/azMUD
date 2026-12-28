@@ -209,6 +209,20 @@ internal sealed class SessionUi(SessionViewModel owner, ClientMudSession session
         return true;
     }
 
+    // ------------------------------------------------------------------ countdown timers
+
+    public IReadOnlyList<CountdownInfo>? Countdowns =>
+        Current && Dispatcher.UIThread.CheckAccess() ? owner.Countdowns.Select(t => t.Info).ToList() : null;
+
+    public void StartCountdown(string name, TimeSpan duration, string? action, string? window, string? timeOfDay = null) =>
+        OnUi(() => owner.StartCountdown(name, duration, action, window, timeOfDay));
+
+    public bool ControlCountdown(string name, CountdownAction action) =>
+        Current && Dispatcher.UIThread.CheckAccess() && owner.ControlCountdown(name, action);
+
+    public bool SetCountdownRemaining(string name, TimeSpan remaining) =>
+        Current && Dispatcher.UIThread.CheckAccess() && owner.SetCountdownRemaining(name, remaining);
+
     public void SetSystemStyle(int style, IReadOnlyDictionary<string, string> definition) => OnUi(() => owner.SetSystemStyle(style, definition));
 
     /// <summary>

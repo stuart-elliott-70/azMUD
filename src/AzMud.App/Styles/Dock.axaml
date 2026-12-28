@@ -214,7 +214,7 @@
     <Setter Property="Background" Value="{DynamicResource DockSplitterIdleBrush}" />
     <Setter Property="Thickness" Value="4" />
   </Style>
-  <Style Selector="ProportionalStackPanelSplitter:pointerover">
+  <Style Selector="ProportionalStackPanelSplitter[IsResizingEnabled=True]:pointerover, ProportionalStackPanelSplitter.held">
     <Setter Property="Background" Value="{DynamicResource DockSplitterHoverBrush}" />
   </Style>
 

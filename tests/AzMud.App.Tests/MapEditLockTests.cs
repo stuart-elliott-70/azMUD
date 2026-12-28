@@ -53,7 +53,7 @@ public sealed class MapEditLockTests
         foreach (var (menu, header) in new[]
                  {
                      ("Edit", "Move…"), ("Edit", "Move Rooms to Zone…"), ("Edit", "Merge Rooms"), ("Edit", "Delete"), ("Edit", "Add Link"),
-                     ("Edit", "Add Room"), ("Edit", "Portals…"), ("Edit", "Link Kinds…"), ("Zone", "New Zone…"), ("Zone", "Rename…"),
+                     ("Edit", "Add Room"), ("Edit", "Portals…"), ("Edit", "Link Kinds…"), ("Zone", "New Zone…"), ("Zone", "Rename…"), ("Zone", "Move Zone…"),
                      ("Zone", "Delete Zone…"), ("Zone", "Keyboard Creation"),
                  })
         {
@@ -136,7 +136,7 @@ public sealed class MapEditLockTests
         static string Header(Control c) => c is Separator ? "---" : (string)((MenuItem)c).Header!;
         Assert.Equal(
         [
-            "Set Current Position", "Center", "---", "Cut", "Copy", "Paste", "---", "Speedwalk to room", "Save path to room",
+            "Set Current Position", "Centre", "---", "Cut", "Copy", "Paste", "---", "Speedwalk to room", "Save path to room",
             "Highlight path", "---", "Add to favorites", "Set portal", "Merge rooms", "Execute Room Script", "Delete Room", "---",
             "Label", "---", "Edit", "Edit map", "---", "Properties", // Properties last, as in cMUD
         ], items.Select(Header));
@@ -152,7 +152,7 @@ public sealed class MapEditLockTests
             Assert.False(Named(header).IsEnabled, header);
             Assert.Equal(MapperViewModel.LockedHint, ToolTip.GetTip(Named(header)));
         }
-        foreach (var header in new[] { "Set Current Position", "Center", "Copy", "Speedwalk to room", "Save path to room", "Highlight path", "Execute Room Script", "Properties" })
+        foreach (var header in new[] { "Set Current Position", "Centre", "Copy", "Speedwalk to room", "Save path to room", "Highlight path", "Execute Room Script", "Properties" })
             Assert.True(Named(header).IsEnabled, header);
 
         // Unlocked: Cut and Paste move the room; Label sets where its name is drawn; Copy and Paste make a copy.

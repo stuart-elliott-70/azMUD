@@ -35,12 +35,16 @@ public sealed class RoomVisual
     public MapStyle? LabelStyle { get; init; }
     // Most rooms have no loops or "other" links: the lists are only created for those that do (a large zone has
     // thousands of rooms, and its geometry is rebuilt when one of them is edited).
-    private List<MapDir>? _loops;
+    private List<(MapDir Side, MapExit Exit)>? _loops;
+    private List<MapExit>? _vertical;
     private List<(MapDir Side, MapExit Exit)>? _otherSides;
     private List<MapExit>? _otherExits;
 
-    /// <summary>Sides on which a self-loop is drawn as a small circle.</summary>
-    public IReadOnlyList<MapDir> Loops => (IReadOnlyList<MapDir>?)_loops ?? [];
+    /// <summary>Self-loops, each drawn as a small circle on its side.</summary>
+    public IReadOnlyList<(MapDir Side, MapExit Exit)> Loops => (IReadOnlyList<(MapDir, MapExit)>?)_loops ?? [];
+
+    /// <summary>The up and down links and stubs (the arrows beside the room).</summary>
+    public IReadOnlyList<MapExit> VerticalExits => (IReadOnlyList<MapExit>?)_vertical ?? [];
 
     /// <summary>
     /// cMUD's "other" links with a side: an exit with a direction and a command of its own (north = "enter underbrush"),
@@ -51,7 +55,9 @@ public sealed class RoomVisual
     /// <summary>The "other" links without a direction (the dot at the lower right).</summary>
     public IReadOnlyList<MapExit> OtherExits => (IReadOnlyList<MapExit>?)_otherExits ?? [];
 
-    internal void AddLoop(MapDir side) => (_loops ??= new List<MapDir>(1)).Add(side);
+    internal void AddLoop(MapDir side, MapExit exit) => (_loops ??= new List<(MapDir, MapExit)>(1)).Add((side, exit));
+
+    internal void AddVertical(MapExit exit) => (_vertical ??= new List<MapExit>(2)).Add(exit);
 
     internal void AddOtherSide(MapDir side, MapExit exit) => (_otherSides ??= new List<(MapDir, MapExit)>(1)).Add((side, exit));
 
@@ -102,6 +108,8 @@ public sealed class LinkVisual
     public bool IsStub { get; init; }
     /// <summary>Text drawn at the stub end (Link Label, or destination zone name for zone links).</summary>
     public string? Label { get; init; }
+    /// <summary>For a stub: the way it points, for the side its label is on.</summary>
+    public MapDir Outward { get; init; } = MapDir.None;
     /// <summary>Destination zone for zone links (double-click opens it).</summary>
     public int? TargetZoneId { get; init; }
     private List<(Point At, Color Fill, bool Locked, Color? Border)>? _doors;
@@ -286,11 +294,13 @@ public sealed class ZoneGeometry
         if (dir == MapDir.Up)
         {
             from.Markers |= stub ? RoomMarkers.UpStub : RoomMarkers.Up;
+            from.AddVertical(exit);
             return;
         }
         if (dir == MapDir.Down)
         {
             from.Markers |= stub ? RoomMarkers.DownStub : RoomMarkers.Down;
+            from.AddVertical(exit);
             return;
         }
 
@@ -303,7 +313,7 @@ public sealed class ZoneGeometry
 
         if (exit.IsLoop)
         {
-            from.AddLoop(dir);
+            from.AddLoop(dir, exit);
             return;
         }
 
@@ -316,6 +326,13 @@ public sealed class ZoneGeometry
         {
             var (ux, uy) = Unit(dir);
             var end = new Point(start.X + ux * StubX, start.Y + uy * StubY);
+            var outward = dir;
+            if (targetRoom is not null && targetRoom.ZoneId != from.Room.ZoneId && exit.StubOffset is var (ox, oy) && (ox, oy) != (0, 0))
+            {
+                // A link to another zone whose end was dragged further out.
+                end = new Point(from.Bounds.Center.X + ox, from.Bounds.Center.Y + oy);
+                outward = MapViewModel.DirectionFromVector(end.X - start.X, end.Y - start.Y);
+            }
             string? label = exit.Label.Length > 0 ? exit.Label : null;
             int? targetZone = null;
             if (targetRoom is not null && targetRoom.ZoneId != from.Room.ZoneId)
@@ -328,7 +345,7 @@ public sealed class ZoneGeometry
                 Exit = exit, Points = [start, end], Bounds = BoundsOf([start, end]), Color = lineColor, IsStub = true,
                 Style = style, InnerWidth = innerWidth, InnerColor = innerColor,
                 // Solid: a stub is too short for the untested dashes (their last dash showed as a speck past its end).
-                Untested = false, Label = label, TargetZoneId = targetZone,
+                Untested = false, Label = label, TargetZoneId = targetZone, Outward = outward,
                 OneWay = false,
             };
             AddDoor(visual, exit, start, end);

@@ -33,6 +33,7 @@ The toolbar sits under the title bar. From the left:
 - **Sessions** opens the sessions list. Its **▾** lists the saved sessions, then **Reconnect** and **Disconnect**.
 - **Settings** opens the package editor on everything. **Aliases**, **Variables**, **Paths**, **Triggers**, **Macros** and **Buttons** open it on that kind of setting.
 - **Prefs** opens Preferences, and **Map** shows or hides the map panel.
+- **Timers** opens the [timers](../guides/timers.md) editor.
 
 The toolbar can be hidden with **Layout › Main Toolbar**. **Library** is there for cMUD's community package library, which azMUD does not have, so it is disabled.
 

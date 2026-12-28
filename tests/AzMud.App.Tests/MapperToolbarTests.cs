@@ -4,6 +4,7 @@ using AzMud.App.Tests.Support;
 using AzMud.App.ViewModels;
 using AzMud.App.Views;
 using AzMud.Core.Model;
+using AzMud.Mapper.Model;
 using AzMud.Mapper.Tracking;
 using Avalonia;
 using Avalonia.Controls;
@@ -255,7 +256,7 @@ public class MapperToolbarTests
         var vm = h.MapperView;
         var window = Show(vm);
         var zone = Find<ComboBox>(window, "ZonePicker");
-        Assert.Same(vm.View.Zone, zone.SelectedItem);
+        Assert.Same(vm.View.Zone, (zone.SelectedItem as ZoneListItem)?.Zone);
         Assert.Equal("Lvl 0", Find<TextBlock>(window, "LevelLabel").Text);
         Assert.Equal("View level above", ToolTip.GetTip(Find<Button>(window, "LevelUpButton")));
         Assert.Equal("View level below", ToolTip.GetTip(Find<Button>(window, "LevelDownButton")));
@@ -270,6 +271,58 @@ public class MapperToolbarTests
 
         // The zone drop-down stretches over the row.
         Assert.True(zone.Bounds.Width > window.Bounds.Width / 2, $"zone picker {zone.Bounds.Width}");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_zone_list_nests_sub_zones_under_their_parent_or_is_flat()
+    {
+        await using var h = await LoopbackHarness.StartAsync();
+        var vm = h.MapperView;
+        vm.EditMode = true;
+        var editor = h.Mapper.Map!.Editor;
+        foreach (var name in new[] { "Abyss", "Abyss Temp" }) editor.AddZone(name);
+        var parent = editor.AddZone("Alexandria");
+        foreach (var name in new[] { "Library", "Gardens", "The Pitts", "School of Magic" }) editor.AddZone(name, parent.Id);
+        editor.AddZone("Reading Room", h.Mapper.Map.Database.Zones.Single(z => z.Name == "Library").Id);
+        foreach (var name in new[] { "Balam", "Cidri" }) editor.AddZone(name);
+        editor.AddZone("Orphan", 9999); // its parent is not on the map
+        var window = Show(vm);
+
+        string[] Rows() => vm.ZoneItems.Where(z => z.Name != LoopbackMud.ZoneName)
+            .Select(z => string.Concat(z.Guides?.Select(g => g ? "|" : " ") ?? []) + z.Name).ToArray();
+        Assert.Equal(["Abyss", "Abyss Temp", "Alexandria", "|Gardens", "|Library", "| Reading Room", "|School of Magic", " The Pitts",
+            "Balam", "Cidri", "Orphan"], Rows());
+
+        // The drop-down shows the lines and picks sub-zones; the box itself shows only the name.
+        var picker = Find<ComboBox>(window, "ZonePicker");
+        picker.IsDropDownOpen = true;
+        Ui.Drain();
+        var gardens = vm.ZoneItems.Single(z => z.Name == "Gardens");
+        var row = Assert.IsType<ComboBoxItem>(picker.ContainerFromItem(gardens));
+        Assert.True(row.GetVisualDescendants().OfType<TreeGuides>().Single().Bounds.Width > 0);
+        using (var frame = TopLevel.GetTopLevel(row)!.CaptureRenderedFrame()!) TestShots.Save(frame, "map-zones-nested.png");
+        picker.SelectedItem = gardens;
+        picker.IsDropDownOpen = false;
+        Ui.Drain();
+        Assert.Equal("Gardens", vm.View.Zone?.Name);
+        Assert.DoesNotContain(picker.GetVisualDescendants(), v => v is TreeGuides);
+
+        // Map Preferences › Interface › Zone list: Flat, at once.
+        var prefs = h.Mapper.Map.Preferences.Clone();
+        prefs.NestedZones = false;
+        h.Mapper.Map.ApplyPreferences(prefs);
+        Ui.Drain();
+        Assert.All(vm.ZoneItems, z => Assert.Null(z.Guides));
+        Assert.Equal(vm.ZoneItems.Select(z => z.Name).Order(StringComparer.CurrentCultureIgnoreCase), vm.ZoneItems.Select(z => z.Name));
+        Assert.Equal("Gardens", (picker.SelectedItem as ZoneListItem)?.Name);
+
+        // Zones that are each other's parent are still listed.
+        var circle = new MapDatabase();
+        var a = circle.CreateZone("A");
+        var b = circle.CreateZone("B", a.Id);
+        a.ParentId = b.Id;
+        Assert.Equal(["A", "B"], ZoneListItem.Build([a, b], _ => 0, nested: true).Select(z => z.Name));
         window.Close();
     }
 

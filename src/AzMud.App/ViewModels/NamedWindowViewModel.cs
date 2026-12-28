@@ -79,6 +79,40 @@ public sealed partial class NamedWindowViewModel(string name, int capacity, Acti
     /// <summary>Its timestamps (Window Options): "1" always, "0" never, "" as the session's (<c>ShowTimeWindows</c>).</summary>
     [ObservableProperty] public partial string Timestamps { get; set; } = "";
 
+    /// <summary>Its own font family (Window Options, the timers editor), or "" for the session's output font.</summary>
+    [ObservableProperty] public partial string FontName { get; set; } = "";
+
+    /// <summary>Its own font size, or 0 for the session's.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FitsTimers))]
+    public partial double FontSize { get; set; }
+
+    /// <summary>It has timers and no text: they have the whole window.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FitsTimers))]
+    public partial bool ShowsOnlyTimers { get; private set; }
+
+    /// <summary>The timers are as large as the window allows: it has no text, and no font size of its own.</summary>
+    public bool FitsTimers => ShowsOnlyTimers && FontSize <= 0;
+
+    /// <summary>Follows its text and timers (the session, when it opens the window).</summary>
+    internal void WatchTimers()
+    {
+        Timers.CollectionChanged += (_, _) => Update();
+        Output.Changed += (_, _) => Update();
+        Update();
+        void Update() => ShowsOnlyTimers = Timers.Count > 0 && Output.Count == 0;
+    }
+
+    /// <summary>The countdown timers shown at its top (the session's that name this window).</summary>
+    public System.Collections.ObjectModel.ObservableCollection<CountdownViewModel> Timers { get; } = [];
+
+    /// <summary>Opens the timers editor (the session's).</summary>
+    public Action? EditTimers { get; set; }
+
+    [RelayCommand]
+    private void OpenTimers() => EditTimers?.Invoke();
+
     /// <summary>Raised when its Window Options are changed (the menu's switches, or the dialog's Save).</summary>
     public event Action<NamedWindowViewModel>? OptionsChanged;
 
@@ -129,8 +163,10 @@ public sealed partial class NamedWindowViewModel(string name, int capacity, Acti
             ToolTip: "Window Options: a command line of this window's own"),
         new AzMud.App.Controls.OutputMenuEntry(HasStatusBar ? "Hide Status Bar" : "Show Status Bar", ToggleStatusBar,
             ToolTip: "Window Options: the status bar under this window"),
+        new AzMud.App.Controls.OutputMenuEntry("Timers…", OpenTimers,
+            ToolTip: "Add, change or delete countdown timers"),
         new AzMud.App.Controls.OutputMenuEntry("Window Options…", () => _ = OpenOptions(),
-            ToolTip: "This window's command line, status bar, scrollback, word wrap and timestamps"),
+            ToolTip: "This window's font, command line, status bar, scrollback, word wrap and timestamps"),
     ]);
 
     [RelayCommand]

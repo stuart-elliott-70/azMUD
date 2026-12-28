@@ -24,6 +24,10 @@ internal static partial class CommandTable
         Add(new CommandInfo("ELSEIF", "ELSEIF", [(ParamKind.Boolean, false), (ParamKind.Command, false)], '-') { IsExtension = true });
         Add(new CommandInfo("GMCP", "GMCP", [(ParamKind.String, false), (ParamKind.String, true)], '-') { IsExtension = true });
         Add(new CommandInfo("CLAUDE", "CLAUDE", [(ParamKind.String, true)], '-') { IsExtension = true });
+        Add(new CommandInfo("COUNTDOWN", "COUNTDOWN", [(ParamKind.String, true), (ParamKind.String, true), (ParamKind.CommandStore, true), (ParamKind.WindowName, true)], '-') { IsExtension = true });
+        Add(new CommandInfo("SETTIMER", "SETTIMER", [(ParamKind.String, false), (ParamKind.String, false), (ParamKind.CommandStore, true), (ParamKind.WindowName, true)], '-') { IsExtension = true });
+        foreach (var name in new[] { "STARTTIMER", "PAUSETIMER", "STOPTIMER", "RESETTIMER", "DELETETIMER" })
+            Add(new CommandInfo(name, name, [(ParamKind.String, false)], '-') { IsExtension = true });
         Add(new CommandInfo("RUN", "RUN", [(ParamKind.Name, false), (ParamKind.String, true)], '-') { IsExtension = true });
         Add(new CommandInfo("ROOMKIND", "ROOMKIND", [(ParamKind.String, true), (ParamKind.String, true), (ParamKind.Expression, true)], '-') { IsExtension = true });
         Add(new CommandInfo("UNROOMKIND", "UNROOMKIND", [(ParamKind.String, false)], '-') { IsExtension = true });

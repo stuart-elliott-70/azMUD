@@ -29,6 +29,10 @@ public sealed class LayoutState
     /// <summary>The last floating bounds of tools that were floating when they were closed: they reopen floating there.</summary>
     public Dictionary<string, WindowBounds> FloatingWhenClosed { get; set; } = [];
 
+    /// <summary>The docks (ids) of closed tools that float by default but were docked when they were closed: they reopen docked.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? DockedWhenClosed { get; set; }
+
     /// <summary>The name a layout was saved under (Layout › Save Layout As…); null for a session's own layout.</summary>
     public string? Name { get; set; }
 
@@ -38,6 +42,34 @@ public sealed class LayoutState
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SessionWindowState? SessionWindow { get; set; }
+
+    /// <summary>
+    /// This layout with the tool <paramref name="id"/> closed (the layout itself is changed). A tool that had a floating
+    /// window to itself opens there again when it is asked for.
+    /// </summary>
+    public LayoutState WithoutTool(string id)
+    {
+        Remove(Root, id);
+        foreach (var window in Windows.ToList())
+        {
+            if (!Remove(window.Root, id) || HasItems(window.Root)) continue;
+            Windows.Remove(window);
+            FloatingWhenClosed[id] = window.Bounds;
+        }
+        return this;
+    }
+
+    private static bool Remove(LayoutNode? node, string id)
+    {
+        if (node is null) return false;
+        var removed = node.Items?.RemoveAll(i => i.Id == id) > 0;
+        if (removed && node.Active == id) node.Active = node.Items!.FirstOrDefault()?.Id;
+        foreach (var child in node.Children ?? []) removed |= Remove(child, id);
+        return removed;
+    }
+
+    private static bool HasItems(LayoutNode? node) =>
+        node is not null && (node.Items is { Count: > 0 } || node.Children?.Any(HasItems) == true);
 }
 
 /// <summary>A session's own window: its bounds (screen pixels for the position, DIPs for the size) and whether it was maximised.</summary>

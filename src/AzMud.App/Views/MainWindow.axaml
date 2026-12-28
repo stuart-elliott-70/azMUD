@@ -103,6 +103,13 @@
               <TextBlock Text="Map" />
             </StackPanel>
           </ToggleButton>
+          <Button x:Name="TimersButton" Classes="toolbar" Command="{Binding MainTab.ShowTimersCommand}"
+                  ToolTip.Tip="Timers: add, change, start and delete countdown timers (Tools › Timers…)">
+            <StackPanel Classes="toolbarItem">
+              <PathIcon Data="{StaticResource ToolbarIconTimers}" />
+              <TextBlock Text="Timers" />
+            </StackPanel>
+          </Button>
         </StackPanel>
         <TextBlock Grid.Column="1" Classes="title" Text="{Binding MainTab.Title}" HorizontalAlignment="Center" Margin="12,0"
                    TextTrimming="CharacterEllipsis" IsHitTestVisible="False"

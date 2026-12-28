@@ -75,6 +75,16 @@ public sealed partial class SessionViewModel
         };
     }
 
+    /// <summary>
+    /// The session's status text, for the window's status bar. The status items' joined text is left out while the Status
+    /// strip shows them, so they are not on screen twice; with the strip closed they are shown here.
+    /// </summary>
+    internal void ShowSessionStatus(string text)
+    {
+        if (text.Length > 0 && text == Client?.Scripting?.ZScript?.StatusLineText && !Layout.IsClosedByUser(Layout.StatusStrip)) text = "";
+        StatusText = AzMud.ZScript.Runtime.DisplayText.ToLine(text).Text;
+    }
+
     // ------------------------------------------------------------------ timers
 
     /// <summary>Updates the connection and tick timers (every second while a scripted session is open).</summary>

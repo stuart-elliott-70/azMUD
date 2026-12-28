@@ -261,6 +261,12 @@ public sealed class RoomTracker
 
     public event EventHandler<RoomChangedEventArgs>? CurrentRoomChanged;
 
+    /// <summary><c>#FIND</c> looked for the room the MUD described (raised before the marker moves there).</summary>
+    public event EventHandler<RoomMatch>? LocationSought;
+
+    /// <summary><c>#LOOK</c> read the current room again from the MUD's text.</summary>
+    public event EventHandler<MapRoom>? RoomReloaded;
+
     /// <summary>Raised when automapping creates a room (cMUD <c>onRoomCreate</c>).</summary>
     public event EventHandler<MapRoom>? RoomCreated;
 
@@ -372,6 +378,7 @@ public sealed class RoomTracker
             ? $"{Options.MapDirChar}{m.Command}{Options.MapDirChar}{p.ShortName()}"
             : m.Command)).ToList();
         _queue.Clear();
+        _movesSent.Clear();
         foreach (var c in all) NotifyMove(c);
         QueueChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -448,6 +455,7 @@ public sealed class RoomTracker
     /// </summary>
     public TrackResult OnRoomInfo(RoomObservation observation)
     {
+        Remember(observation);
         if (Options.FastMoves && Mode == MapperMode.Follow && _queue.Count == 0 && PendingLook is null)
         {
             LastObservation = observation;
@@ -578,7 +586,10 @@ public sealed class RoomTracker
         return Finish(result, target, observation, exit is not null && exit.ToId == target.Id ? exit : null, fromId);
     }
 
-    /// <summary><c>#LOOK</c>: loads the observed name, description and exits into the current room.</summary>
+    /// <summary>
+    /// <c>#LOOK</c>: loads the observed name, description and exits into the current room. Unexplored stubs the MUD does not
+    /// list go; links to other rooms stay, as the MUD may leave out a hidden exit.
+    /// </summary>
     private TrackResult ReloadFromLook(RoomObservation obs)
     {
         var room = CurrentRoom;
@@ -605,20 +616,27 @@ public sealed class RoomTracker
                 Editor.SetProperty(room, nameof(MapRoom.Flags), room.Flags | RoomFlags.RealVnum);
             }
             if (obs.Flags is { } flags && room.UserString != flags) Editor.SetProperty(room, nameof(MapRoom.UserString), flags);
-            if (obs.Exits is not null) AddObservedExits(room, obs);
+            if (obs.Exits is not null) ReloadExits(room, obs);
             var cleared = room.Flags & ~RoomFlags.ReloadAll;
             if (cleared != room.Flags) Editor.SetProperty(room, nameof(MapRoom.Flags), cleared);
         }
+        RoomReloaded?.Invoke(this, room);
         return new TrackResult(TrackOutcome.Stayed, room);
     }
 
-    /// <summary><c>#FIND</c>: finds the room matching the observed vnum, or name and description, and moves there.</summary>
+    /// <summary>
+    /// <c>#FIND</c>: finds the room matching the observed vnum, or name and description, or the one whose description
+    /// resembles the text most (<see cref="RoomFinder"/>), and moves there.
+    /// </summary>
     private TrackResult FindFromLook(RoomObservation obs)
     {
         var from = CurrentRoom;
         MapRoom? found = null;
         if (obs.Vnum is { } vnum) found = FindByVnum(vnum, obs.Zone, null, from, obs);
         found ??= LocateByText(obs, force: true);
+        var match = found is not null ? new RoomMatch(found, 1) : RoomFinder.Find(Database, _steps, _currentRoomId);
+        found = match.Room;
+        LocationSought?.Invoke(this, match);
         if (found is null) return new TrackResult(TrackOutcome.Lost, from);
         if (found.Id == _currentRoomId) return new TrackResult(TrackOutcome.Stayed, found);
         ClearQueue();
@@ -996,8 +1014,37 @@ public sealed class RoomTracker
     private static string Normalize(string s) =>
         string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
+    /// <summary>The rooms the MUD showed as we walked, whatever the map made of them: <c>#FIND</c> looks for them all (<see cref="RoomFinder"/>).</summary>
+    private readonly List<RoomStep> _steps = new();
+
+    /// <summary>The moves sent since the last of <see cref="_steps"/>.</summary>
+    private readonly Queue<string> _movesSent = new();
+
+    /// <summary>The next room is the one we are in (<c>#LOOK</c>, <c>#FIND</c>): moves that showed no room did not happen.</summary>
+    public void ForgetMovesSent() => _movesSent.Clear();
+
+    private void Remember(RoomObservation room)
+    {
+        if (Mode == MapperMode.Off || room.Source == "#OK") return;
+        static HashSet<string> Exits(RoomObservation r) => r.Exits?.Select(e => RoomFinder.Key(e.Direction)).ToHashSet() ?? [];
+        var last = _steps.Count == 0 ? null : Exits(_steps[^1].Room);
+        // A move the last room has no exit for did not happen ("You can't go that way").
+        string? direction = null;
+        while (last is not null && direction is null && _movesSent.TryDequeue(out var sent))
+            if (last.Contains(sent)) direction = sent;
+        if (last is null) _movesSent.TryDequeue(out _); // led here from a room we did not see
+        if (direction is null && last is not null && last.SetEquals(Exits(room))) _steps[^1] = _steps[^1] with { Room = room }; // the same room again
+        else
+        {
+            if (direction is null) _steps.Clear(); // somewhere else, by a way we do not know
+            _steps.Add(new RoomStep(direction, room));
+        }
+        if (_steps.Count > RoomFinder.MaxSteps) _steps.RemoveAt(0);
+    }
+
     private void Enqueue(PendingMove move)
     {
+        _movesSent.Enqueue(RoomFinder.Key(MapDirs.IsStandard(move.Direction) ? move.Direction.ToString() : move.Command));
         PendingLook = null; // a #LOOK/#FIND answers only the room it was asked in: a move makes it stale
         if (Options.FastMoves && Mode == MapperMode.Follow)
         {

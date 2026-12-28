@@ -34,7 +34,7 @@ The menus follow cMUD's AutoMapper window.
 |---|---|
 | **File** | New, Open, Save As, Print, the mode (Off, Follow, Map), Exit |
 | **Edit** | Move, Move Rooms to Zone, Merge Rooms, Delete, Add Link, Add Room, Find Room, Portals, Link Kinds, Room Types, Room Properties, Map Properties |
-| **View** | Toolbars, Grid, Show Panels, Drag to Select Rooms, Zoom In, Zoom Out, Normal Size, Center on Selected Room, Center on Current Room, Spreadsheet View, Room Properties Pane, Stay on Top |
+| **View** | Toolbars, Grid, Show Panels, Drag to Select Rooms, Zoom In, Zoom Out, Normal Size, Centre on Selected Room, Centre on Current Room, Spreadsheet View, Room Properties Pane, Stay on Top |
 | **Zone** | New Zone, Rename, Delete Zone, Zone Script, Keyboard Creation, Refresh |
 | **Actions** | Speedwalk Mode, Recall, Set Current Position, Set Recall Location, Set Start Location, Clear Start Location, Look (Reload Room Info), Find Location on MUD |
 | **Config** | New Configuration, Reconfigure, Import Config, Export Config, Save Config, Configuration Settings |

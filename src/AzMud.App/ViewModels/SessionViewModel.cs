@@ -62,7 +62,11 @@ public sealed partial class SessionViewModel : ViewModelBase, IDisposable
         };
         InitStatusBar();
         // Fallback refresh of the gauges and status items (variables normally trigger a refresh themselves).
-        _statusTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => RefreshStatusStrip());
+        _statusTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
+        {
+            RefreshStatusStrip();
+            SyncTriggersEnabled();
+        });
         Mapper = new MapperViewModel(shell.Windows.ShowRoomProperties)
         {
             OpenMapCommand = OpenMapCommand,
@@ -270,7 +274,7 @@ public sealed partial class SessionViewModel : ViewModelBase, IDisposable
 
     private static readonly FileFilter[] MapFilters =
     [
-        new FileFilter("cMUD maps", "*.dbm"),
+        new FileFilter("cMUD and zMUD maps", "*.dbm", "*.mdb"),
         new FileFilter("All files", "*"),
     ];
 
@@ -281,7 +285,7 @@ public sealed partial class SessionViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task ImportMap()
     {
-        var path = await Shell.Windows.PickFileAsync("Import cMUD map", MapFilters);
+        var path = await Shell.Windows.PickFileAsync("Import zMUD or cMUD map", MapFilters);
         if (path is null) return;
         if (_session?.Profile is not { } profile)
         {
@@ -304,6 +308,7 @@ public sealed partial class SessionViewModel : ViewModelBase, IDisposable
     internal async Task<bool?> AskMapPlacementAsync(string path)
     {
         if (Dialogs is not { } dialogs) return false;
+        if (AzMud.Mapper.Storage.ZMudMapImporter.IsZMudMap(path)) return false; // always converted into the session's folder
         var answer = await dialogs.YesNoAsync(
             $"Copy {Path.GetFileName(path)} into this session's folder? azMUD then saves its changes to the copy, and the original " +
             "(for example cMUD's own map) is not changed. Use the original file only if you want azMUD to write to it, for " +
@@ -347,7 +352,7 @@ public sealed partial class SessionViewModel : ViewModelBase, IDisposable
             return;
         }
         var name = string.Join("_", mapper.Profile.Name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
-        var path = await Shell.Windows.PickSaveFileAsync("New map", (name.Length > 0 ? name : "map") + ".dbm", MapFilters);
+        var path = await Shell.Windows.PickSaveFileAsync("New map", (name.Length > 0 ? name : "map") + ".dbm", [new FileFilter("cMUD maps", "*.dbm"), new FileFilter("All files", "*")]);
         if (path is null) return;
         if (!path.EndsWith(".dbm", StringComparison.OrdinalIgnoreCase)) path += ".dbm";
         if (!mapper.CreateNew(path)) return;
@@ -568,6 +573,7 @@ public sealed partial class SessionViewModel : ViewModelBase, IDisposable
         Title = $"{profile.Name} — azMUD";
         Mapper.ProfileName = profile.Name;
         RestoreLayout(profile);
+        ShowRunningCountdowns(); // SessionViewModel.Timers.cs
         OnPropertyChanged(nameof(ConnectionText));
         OnPropertyChanged(nameof(Session));
         OnPropertyChanged(nameof(Client));
@@ -593,6 +599,7 @@ public sealed partial class SessionViewModel : ViewModelBase, IDisposable
     /// <summary>Closes the current session: detaches the mapper (saving the view state and the map) and saves the profile.</summary>
     private void CloseSession()
     {
+        CloseCountdowns();
         DetachScripting();
         Mapper.Attach(null);
         var mapper = _sessionMapper;
@@ -687,7 +694,7 @@ public sealed partial class SessionViewModel : ViewModelBase, IDisposable
         });
         s.EchoModeChanged += (_, password) => Enqueue(s, () => Input.IsPasswordMode = password);
         // The status line may carry %ansi colours and MXP (#STATUS): the window's status bar shows its plain text.
-        s.StatusChanged += (_, text) => Enqueue(s, () => StatusText = AzMud.ZScript.Runtime.DisplayText.ToLine(text).Text);
+        s.StatusChanged += (_, text) => Enqueue(s, () => ShowSessionStatus(text));
     }
 
     private readonly record struct SessionEvent(IMudSession Source, StyledLine? Line, Action? Apply);
@@ -842,6 +849,7 @@ public sealed partial class SessionViewModel : ViewModelBase, IDisposable
     private void AttachScripting(IMudSession session)
     {
         NamedWindows.Clear();
+        LoadCountdowns(); // before the layout opens the windows that show them
         StatusStrip.Clear();
         if (session is not ClientMudSession client) return;
         client.Client.Ui = new SessionUi(this, client);
@@ -1154,6 +1162,7 @@ public sealed partial class SessionViewModel : ViewModelBase, IDisposable
             "loadlayout" => () => Shell.LoadLayoutCommand.Execute(null),
             "savelayout" => SaveSessionLayout,
             "locklayout" => () => Shell.ToggleLockLayoutCommand.Execute(null),
+            "buttonbarheaders" => () => Shell.ToggleButtonBarHeadersCommand.Execute(null),
             "resetwindows" => () => Shell.ResetLayoutCommand.Execute(null),
             "nextwindow" => () => Shell.NextSessionCommand.Execute(null),
             "gettingstarted" => () => ShowHelp("Getting started"),
@@ -1321,7 +1330,12 @@ public sealed partial class SessionViewModel : ViewModelBase, IDisposable
         {
             _nawsDebounce?.Cancel();
             var cts = _nawsDebounce = new CancellationTokenSource();
-            try { await Task.Delay(250, cts.Token); }
+            try
+            {
+                await Task.Delay(250, cts.Token);
+                // While a splitter is being dragged the size is not final: some MUDs answer each report with a line of text.
+                while (Views.StripFit.IsSplitterHeld) await Task.Delay(100, cts.Token);
+            }
             catch (TaskCanceledException) { return; }
             if (!_disposed && TerminalColumns > 0 && TerminalRows > 0) _session?.SetWindowSize(TerminalColumns, TerminalRows);
         }

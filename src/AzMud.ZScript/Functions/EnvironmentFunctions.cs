@@ -33,6 +33,13 @@ internal static partial class FunctionRegistrations
             if (c.Has(1)) control.SetRemaining(alarm, TimeSpan.FromMilliseconds(c.Int(1)));
             return control.GetRemaining(alarm) is { } left ? (long)left.TotalMilliseconds : -1;
         });
+        Ext("countdown", "String,Expression?", c =>
+        {
+            var name = c.Text(0).Trim();
+            if (c.Engine.Host?.Ui is not { } ui) return -1;
+            if (c.Has(1)) ui.SetCountdownRemaining(name, TimeSpan.FromSeconds(Math.Clamp(c.Int(1), 0, (long)CountdownDuration.Longest.TotalSeconds)));
+            return ui.Countdowns?.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase))?.SecondsLeft ?? -1;
+        }, "azMUD's: the seconds a #COUNTDOWN timer has left");
         F("state", c =>
         {
             var id = c.Text(0);

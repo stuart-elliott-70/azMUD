@@ -28,6 +28,8 @@ public sealed class SessionLayout : ObservableObject
     private readonly HashSet<string> _userClosed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, WindowBounds> _floatingWhenClosed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, WindowBounds> _lastFloatBounds = new(StringComparer.Ordinal);
+    /// <summary>The docks of closed named windows that float by default (the timers') but were docked when they closed.</summary>
+    private readonly Dictionary<string, string> _dockedWhenClosed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _dockedBeforeFloat = new(StringComparer.Ordinal);
     /// <summary>Tools taken out while there is nothing to show (strips) or hidden by %autohide, with the dock they were in.</summary>
     private readonly Dictionary<SessionTool, (string DockId, int Index)> _hidden = [];
@@ -179,7 +181,43 @@ public sealed class SessionLayout : ObservableObject
             if (_locked == value) return;
             _locked = value;
             foreach (var tool in new SessionTool[] { Map, StatusStrip, StatusWindow, Debugger, RoomPane, Claude, Editor }.Concat(ButtonBars).Concat(_windowTools.Values)) tool.SetLocked(value);
+            UpdateStripHeaders();
             OnPropertyChanged();
+        }
+    }
+
+    private bool _stripHeaders;
+
+    /// <summary>
+    /// Layout › Button Bar Headers: a header slides over a docked button bar or the status line while the mouse is there,
+    /// to drag it by. Off unless it is asked for, because the header covers the buttons.
+    /// </summary>
+    public bool ShowStripHeaders
+    {
+        get => _stripHeaders;
+        set
+        {
+            if (_stripHeaders == value) return;
+            _stripHeaders = value;
+            UpdateStripHeaders();
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>The header of a docked strip: none while the layout is locked, as there is nothing to drag then.</summary>
+    private GripMode StripGripMode => _stripHeaders && !_locked ? GripMode.AutoHide : GripMode.Hidden;
+
+    /// <summary>
+    /// Sets the headers of the docks that hold the strips, wherever they were moved to; a dock a strip shares with
+    /// another tool keeps its header.
+    /// </summary>
+    private void UpdateStripHeaders()
+    {
+        SessionTool[] strips = [StatusStrip, .. ButtonBars];
+        foreach (var tool in strips)
+        {
+            if (Locate(tool) is { Window: not null } || tool.Owner is not IToolDock dock) continue;
+            dock.GripMode = dock.VisibleDockables?.All(strips.Contains) == true ? StripGripMode : GripMode.Visible;
         }
     }
 
@@ -187,6 +225,9 @@ public sealed class SessionLayout : ObservableObject
 
     /// <summary>The tool is in the layout (docked, tabbed, pinned or floating), not closed or hidden.</summary>
     public bool IsOpen(SessionTool tool) => Locate(tool) is { Hidden: false };
+
+    /// <summary>The user closed this strip or status window, so it does not open by itself.</summary>
+    public bool IsClosedByUser(SessionTool tool) => _userClosed.Contains(tool.Id);
 
     /// <summary>The tool is hidden for now (a strip with nothing to show, a window hidden by %autohide).</summary>
     public bool IsHidden(SessionTool tool) => _hidden.ContainsKey(tool);
@@ -474,6 +515,7 @@ public sealed class SessionLayout : ObservableObject
         var open = Tools.Where(t => !IsAutoTool(t) && IsOpen(t)).ToList();
         _userClosed.Clear();
         _floatingWhenClosed.Clear();
+        _dockedWhenClosed.Clear();
         _lastFloatBounds.Clear();
         _dockedBeforeFloat.Clear();
         ApplyRoot(() => Build(DefaultState(open.Contains(Map))));
@@ -565,6 +607,9 @@ public sealed class SessionLayout : ObservableObject
     /// </summary>
     public Func<(double Width, double Height)?>? MainArea { get; set; }
 
+    /// <summary>The top right corner of the main output in screen pixels, once it is shown. Set by the view.</summary>
+    public Func<(int X, int Y)?>? OutputCorner { get; set; }
+
     /// <summary>
     /// MXP &lt;FRAME Internal Width Height&gt;: the docked tool's dock takes the frame's size from its split (the width beside
     /// the output, the height above or below it; pixels, a percentage of the tab or characters), and its neighbours share
@@ -602,6 +647,7 @@ public sealed class SessionLayout : ObservableObject
         _defaultMapOpen = mapOpen;
         _userClosed.Clear();
         _floatingWhenClosed.Clear();
+        _dockedWhenClosed.Clear();
         _lastFloatBounds.Clear();
         _dockedBeforeFloat.Clear();
         if (state?.Root is null || !Contains(state.Root, ToolIds.Output))
@@ -620,13 +666,14 @@ public sealed class SessionLayout : ObservableObject
             finally { _suppress--; }
             foreach (var id in state.Closed) _userClosed.Add(id);
             foreach (var (id, bounds) in state.FloatingWhenClosed) _floatingWhenClosed[id] = bounds;
+            foreach (var (id, dock) in state.DockedWhenClosed ?? []) _dockedWhenClosed[id] = dock;
             ApplyRoot(() => Build(state));
             // Named windows that already existed but are not in the saved layout go to their homes.
             _suppress++;
             try
             {
                 foreach (var tool in _windowTools.Values.ToList())
-                    if (Locate(tool) is null) PlaceDocked(tool, DockedHome(tool));
+                    if (Locate(tool) is null) Open(tool);
             }
             finally { _suppress--; }
         }
@@ -643,6 +690,7 @@ public sealed class SessionLayout : ObservableObject
             Root = Root.VisibleDockables?.FirstOrDefault(d => d is IDock) is { } top ? CaptureNode(top, extras) : null,
             Closed = _userClosed.Order(StringComparer.Ordinal).ToList(),
             FloatingWhenClosed = new Dictionary<string, WindowBounds>(_floatingWhenClosed),
+            DockedWhenClosed = _dockedWhenClosed.Count > 0 ? new Dictionary<string, string>(_dockedWhenClosed) : null,
             SessionWindow = _session.CaptureOwnWindow(),
         };
         foreach (var window in Root.Windows ?? [])
@@ -720,7 +768,8 @@ public sealed class SessionLayout : ObservableObject
         window.PropertyChanged += OnNamedWindowPropertyChanged;
         if (_suppress > 0 || _frozen) return;
         // A new window (#WIN, #CAPTURE, MXP <DEST>): docked at its home, or floating where it was when it was closed.
-        if (_floatingWhenClosed.Remove(id, out var bounds)) OpenFloating(tool, bounds);
+        if (tool.Home == ToolHome.Float) Open(tool, focus: false); // a trigger may start a timer while the user types
+        else if (_floatingWhenClosed.Remove(id, out var bounds)) OpenFloating(tool, bounds);
         else PlaceDocked(tool, DockedHome(tool), activateIfFirst: true);
         if (window.IsHidden) HideTool(tool);
         RaiseChanged();
@@ -738,6 +787,7 @@ public sealed class SessionLayout : ObservableObject
                 floating.Save();
                 _floatingWhenClosed[tool.Id] = BoundsOf(floating);
             }
+            else RememberDock(tool, location);
             RemoveFromLayout(tool, location);
         }
         _hidden.Remove(tool);
@@ -762,6 +812,7 @@ public sealed class SessionLayout : ObservableObject
         SyncStrip(StatusStrip, _session.StatusStrip.HasContent);
         SyncStrip(StatusWindow, _session.StatusStrip.Window.HasContent);
         foreach (var bar in ButtonBars) SyncStrip(bar, bar.Bar.IsShownDocked);
+        UpdateStripHeaders();
     }
 
     /// <summary>
@@ -847,7 +898,18 @@ public sealed class SessionLayout : ObservableObject
             if (!ReferenceEquals(window, Factory.ClosingWindow)) window.Save();
             _floatingWhenClosed[tool.Id] = BoundsOf(window);
         }
-        else _floatingWhenClosed.Remove(tool.Id);
+        else
+        {
+            _floatingWhenClosed.Remove(tool.Id);
+            RememberDock(tool, location);
+        }
+    }
+
+    /// <summary>A named window that floats by default closes while it is docked: it opens docked there again.</summary>
+    private void RememberDock(SessionTool tool, Location location)
+    {
+        if (tool is NamedWindowTool { Home: ToolHome.Float } && location is { Window: null, Dock: { } dock })
+            _dockedWhenClosed[tool.Id] = dock.Id is { Length: > 0 } id && IsHomeDock(id) ? id : DockedHome(tool);
     }
 
     private void OnDockableClosed(object? sender, Dock.Model.Core.Events.DockableClosedEventArgs e)
@@ -879,16 +941,19 @@ public sealed class SessionLayout : ObservableObject
     private void RaiseChanged()
     {
         if (_suppress > 0) return;
+        UpdateStripHeaders();
         Debugger.Debugger.IsVisible = IsOpen(Debugger);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
     // ------------------------------------------------------------------ placing tools
 
-    private void Open(SessionTool tool)
+    private void Open(SessionTool tool, bool focus = true)
     {
-        if (_floatingWhenClosed.Remove(tool.Id, out var bounds)) OpenFloating(tool, bounds);
-        else if (tool.Home == ToolHome.Float) OpenFloating(tool, _lastFloatBounds.GetValueOrDefault(tool.Id) ?? DefaultFloatBounds(tool));
+        var docked = _dockedWhenClosed.Remove(tool.Id, out var dockId);
+        if (_floatingWhenClosed.Remove(tool.Id, out var bounds)) OpenFloating(tool, bounds, focus);
+        else if (docked) PlaceDocked(tool, dockId!);
+        else if (tool.Home == ToolHome.Float) OpenFloating(tool, _lastFloatBounds.GetValueOrDefault(tool.Id) ?? DefaultFloatBounds(tool), focus);
         else PlaceDocked(tool, DockedHome(tool));
     }
 
@@ -916,7 +981,7 @@ public sealed class SessionLayout : ObservableObject
         if (!activateIfFirst || dock.ActiveDockable is null) dock.ActiveDockable = tool;
     }
 
-    private void OpenFloating(SessionTool tool, WindowBounds bounds)
+    private void OpenFloating(SessionTool tool, WindowBounds bounds, bool focus = true)
     {
         if (!HasContent(tool)) return;
         if (Locate(tool) is { } location) RemoveFromLayout(tool, location);
@@ -935,7 +1000,8 @@ public sealed class SessionLayout : ObservableObject
         window.Width = size.Width;
         window.Height = size.Height;
         window.Topmost = bounds.StayOnTop;
-        if (window is SessionDockWindow sessionWindow) sessionWindow.Opacity = bounds.Opacity ?? 1;
+        if (window is SessionDockWindow sessionWindow) (sessionWindow.Opacity, sessionWindow.OpensInactive) = (bounds.Opacity ?? 1, !focus);
+        if (window is SessionDockWindow timers && tool is NamedWindowTool { IsTimers: true }) timers.OpensAtOutputCorner = !bounds.HasPosition;
         Factory.AddWindow(Root, window);
         window.Present(false);
         if (window.Layout is { } layout) Factory.SetFocusedDockable(layout, tool);
@@ -1169,7 +1235,7 @@ public sealed class SessionLayout : ObservableObject
                 dock.Proportion = 0.05;
                 dock.MinHeight = 28;
                 dock.MaxHeight = 120;
-                dock.GripMode = GripMode.AutoHide;
+                dock.GripMode = StripGripMode;
                 break;
             case DockIds.StatusWindow:
                 dock.Alignment = Alignment.Right;
@@ -1178,7 +1244,7 @@ public sealed class SessionLayout : ObservableObject
                 break;
             case var bar when DockIds.IsButtonBar(bar):
                 var edge = EdgeOf(bar!);
-                dock.GripMode = GripMode.AutoHide;
+                dock.GripMode = StripGripMode;
                 if (edge is ButtonBarEdge.Left or ButtonBarEdge.Right)
                 {
                     dock.Alignment = edge == ButtonBarEdge.Left ? Alignment.Left : Alignment.Right;
@@ -1204,6 +1270,8 @@ public sealed class SessionLayout : ObservableObject
 
     private static WindowBounds DefaultFloatBounds(SessionTool tool) => tool.Kind switch
     {
+        // Small, and in front: behind a maximised main window it would be no use.
+        ToolKind.NamedWindow when tool is NamedWindowTool { IsTimers: true } => new WindowBounds { Width = 306, Height = 222, StayOnTop = true },
         ToolKind.Map => new WindowBounds { Width = 640, Height = 520 },
         ToolKind.Debugger => new WindowBounds { Width = 760, Height = 460 },
         ToolKind.RoomPane => new WindowBounds { Width = 440, Height = 360 },

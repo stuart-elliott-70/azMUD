@@ -420,7 +420,12 @@ internal static partial class CommandRegistrations
         if (run) engine.Speedwalk.RunWithCommand(path, frame);
         else foreach (var step in path) engine.SendCommand(step, frame);
         // Fast: the map moves to the walk's last room at once; safe: the mapper follows the MUD's room output.
-        if (mode == 0) map.SetCurrentRoom(rooms is { Count: > 0 } ? rooms[^1] : target, clearQueue: true);
+        if (mode == 0)
+        {
+            map.SetCurrentRoom(rooms is { Count: > 0 } ? rooms[^1] : target, clearQueue: true);
+            // The rooms passed on the way still arrive: one the map recognises would take the marker back to it.
+            map.IgnoreRoomInfo(rooms is { Count: > 1 } ? rooms.Count - 1 : path.Count);
+        }
         return true;
     }
 

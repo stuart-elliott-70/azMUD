@@ -147,6 +147,21 @@ public class StatusBarTests
     }
 
     [AvaloniaFact]
+    public async Task StatusItems_AreNotRepeatedInTheWindowsStatusBar_WhileTheStripShowsThem()
+    {
+        await using var h = TransportHarness.Create();
+        var tab = await h.ConnectAsync("Status");
+        tab.StatusStrip.RunScript!("#STATUS {HP: 5}", AzMud.Core.Model.ScriptLanguage.ZScript);
+        await Ui.WaitUntil(() => tab.StatusStrip.Items.Any(i => i.Text == "HP: 5"), what: "the status item");
+        Ui.Drain();
+        Assert.DoesNotContain("HP: 5", tab.StatusText);
+
+        tab.Layout.Close(tab.Layout.StatusStrip);
+        tab.StatusStrip.RunScript!("#STATUS {HP: 6}", AzMud.Core.Model.ScriptLanguage.ZScript);
+        await Ui.WaitUntil(() => tab.StatusText.Contains("HP: 6"), what: "the status bar's text");
+    }
+
+    [AvaloniaFact]
     public async Task MxpGaugeAndStat_FromTheMud_AppearInTheStrip_PerTheMxpPreferences()
     {
         await using var h = TransportHarness.Create();

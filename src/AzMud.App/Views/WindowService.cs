@@ -132,6 +132,22 @@ public sealed partial class WindowService(Window owner, ProfileLibrary library) 
         await dialog.ShowDialog(Owner);
     }
 
+    public void ShowTimers(TimersViewModel timers)
+    {
+        if (_timers.TryGetValue(timers, out var open))
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        var window = _timers[timers] = new TimersWindow { DataContext = timers };
+        timers.CloseRequested += (_, _) => window.Close();
+        window.Closed += (_, _) => _timers.Remove(timers);
+        window.Show(Owner);
+    }
+
+    private readonly Dictionary<TimersViewModel, TimersWindow> _timers = [];
+
     public async Task ShowCommandEditorAsync(CommandEditorViewModel editor)
     {
         var dialog = new CommandEditorWindow { DataContext = editor };

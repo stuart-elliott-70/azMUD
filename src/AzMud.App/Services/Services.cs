@@ -84,6 +84,9 @@ public interface IWindowService
     /// <summary>A capture window's right-click › Window Options…: its options, Save or Cancel (modal).</summary>
     Task ShowWindowOptionsAsync(WindowOptionsViewModel options) => Task.CompletedTask;
 
+    /// <summary>The toolbar's Timers button: the session's timers editor, beside the main window (in front when it is already open).</summary>
+    void ShowTimers(TimersViewModel timers) { }
+
     /// <summary>
     /// File › Print: prints an HTML page (the output's HTML export) through the platform: the system print dialog on
     /// macOS, the default browser (which prints it) elsewhere. <paramref name="pageBackground"/> fills the pages when the

@@ -1,3 +1,4 @@
+using System.Globalization;
 using AzMud.Core.Model;
 using AzMud.Import.Cmud;
 using AzMud.Import.Text;
@@ -71,8 +72,11 @@ public static class ZMudSettingsReader
             foreach (var t in f.Triggers) Trigger(t, conv);
             foreach (var d in f.Directions) Direction(d);
             foreach (var b in f.Buttons) Button(b, conv);
-            if (f.Status is { Expression.Length: > 0 } status)
-                p.Root.Add(new StatusBarItem { Expression = status.Expression });
+            foreach (var status in f.StatusLines.Where(l => l.Expression.Length > 0))
+            {
+                var item = Folder(status.Class).Add(new StatusBarItem { Expression = status.Expression, Enabled = status.Enabled });
+                if (status.Comment.Length > 0) item.Comment = status.Comment;
+            }
 
             if (_autoAppended > 0)
                 Issue(CompatibilityIssueKind.Converted, _autoAppended == 1 ? "1 alias" : $"{_autoAppended} aliases",
@@ -211,8 +215,13 @@ public static class ZMudSettingsReader
             var flags = TriggerFlags.None;
             if (t.OnNewline) flags |= TriggerFlags.OnLine;
             if (t.OnPrompt) flags |= TriggerFlags.OnPrompt;
+            if (t.CaseSensitive) flags |= TriggerFlags.CaseSensitive;
+            if (t.Verbatim) flags |= TriggerFlags.Verbatim;
+            if (t.MatchColor) flags |= TriggerFlags.MatchColor;
+            if (!t.TriggerOnTrigger) flags |= TriggerFlags.NoTriggerOnTrigger;
             trigger.Flags = flags;
-            if (type == CmudTriggerStateType.Regex) trigger.PatternType = TriggerPatternType.Regex;
+            trigger.LineColor = t.LineColor?.ToString(CultureInfo.InvariantCulture);
+            if (t.Regex || type == CmudTriggerStateType.Regex) trigger.PatternType = TriggerPatternType.Regex;
             if (core == TriggerConditionType.Expression)
             {
                 _setting = label;
@@ -238,18 +247,74 @@ public static class ZMudSettingsReader
         private void Button(ZMudButtonRecord b, ZMudScriptConverter conv)
         {
             var label = $"button \"{(b.Caption.Length > 0 ? b.Caption : b.OnCaption)}\"";
-            var toggle = b.Toggle;
-            var button = p.Root.Add(new Button
+            var folder = Folder(b.Class);
+            var script = Conv(conv, b.Value, label);
+            SettingItem item;
+            if (b.Gauge)
             {
-                Type = toggle ? ButtonType.Toggle : ButtonType.Push,
-                Caption = toggle && b.OnCaption.Length > 0 ? b.OnCaption : b.Caption,
-                OffCaption = toggle ? b.Caption : null,
-                Variable = b.Variable.Length > 0 ? b.Variable : null,
-            });
-            button.Script = Conv(conv, b.Value, label);
-            if (toggle) button.OffScript = Conv(conv, b.OffValue, label);
-            if (b.Image.Length > 0) button.SetExtension("button.image", b.Image);
-            if (b.Text3.Length > 0) button.SetExtension("zmud.button.text3", b.Text3);
+                var gauge = folder.Add(new Gauge
+                {
+                    Caption = b.Caption, ValueExpression = b.Text3, MaxExpression = b.GaugeMax,
+                    LowExpression = b.GaugeLow.Length > 0 ? b.GaugeLow : null, Color = Number(b.GaugeColor),
+                });
+                // zMUD fills the bar in the button's own colour; the colour in the gauge record is that of the empty part.
+                ZMudColors.SetButtonColor(gauge, b.OffColor, "gauge.backColor");
+                if (gauge.GetExtension("gauge.backColor") is { } bar)
+                {
+                    gauge.Color = bar;
+                    gauge.SetExtension("gauge.backColor", Number(b.GaugeColor));
+                }
+                gauge.SetExtension("gauge.lowColor", Number(b.GaugeLowColor));
+                if (script.Length > 0) gauge.SetExtension(CmudExtensions.GaugeCommand, script);
+                if (b.Variable.Length > 0) gauge.SetExtension("button.variable", b.Variable);
+                item = gauge;
+            }
+            else
+            {
+                var toggle = b.Toggle;
+                var button = folder.Add(new Button
+                {
+                    Type = toggle ? ButtonType.Toggle : ButtonType.Push,
+                    Caption = toggle && b.OnCaption.Length > 0 ? b.OnCaption : b.Caption,
+                    OffCaption = toggle ? b.Caption : null,
+                    Variable = b.Variable.Length > 0 ? b.Variable : null,
+                    Script = script,
+                });
+                if (toggle) button.OffScript = Conv(conv, b.OffValue, label);
+                if (b.Text3.Length > 0) button.SetExtension("button.value", b.Text3);
+                // A push button has one colour, which %btncol changes: button.color.
+                if (toggle && b.OnColor != 0)
+                {
+                    ZMudColors.SetButtonColor(button, b.OnColor, "button.color");
+                    ZMudColors.SetButtonColor(button, b.OffColor, "button.offColor");
+                }
+                else ZMudColors.SetButtonColor(button, b.OffColor, "button.color");
+                item = button;
+            }
+            item.Name = b.Id;
+            item.Enabled = b.Enabled;
+            if (b.Comment.Length > 0) item.Comment = b.Comment;
+            if (b.Image.Length > 0) item.SetExtension("button.image", b.Image);
+            if (b.Panel != 1) item.SetExtension("button.panel", Number(b.Panel));
+            if (!b.AutoSize)
+            {
+                item.SetExtension("button.autoSize", "false");
+                item.SetExtension("button.width", Number(b.Width));
+                item.SetExtension("button.height", Number(b.Height));
+            }
+            if (!b.AutoPosition)
+            {
+                item.SetExtension("button.autoPos", "false");
+                item.SetExtension("button.left", Number(b.Left));
+                item.SetExtension("button.top", Number(b.Top));
+            }
+            var options = new List<string>();
+            if (b.Explore) options.Add("Explore");
+            if (b.Stack) options.Add("Stack");
+            if (b.Inset) options.Add("Inset");
+            if (options.Count > 0) item.SetExtension("button.options", string.Join('|', options));
         }
+
+        private static string Number(int n) => n.ToString(CultureInfo.InvariantCulture);
     }
 }

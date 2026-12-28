@@ -16,19 +16,19 @@ namespace AzMud.App.Tests;
 public class SplashWindowTests
 {
     [AvaloniaFact]
-    public async Task SplashSeconds_is_hidden_defaults_to_five_and_pref_sets_it()
+    public async Task SplashSeconds_is_hidden_defaults_to_none_and_pref_sets_it()
     {
         await using var h = TransportHarness.Create();
         var vm = h.ViewModel;
         var definition = vm.Prefs.Definition(PreferenceCatalog.SplashSecondsId);
         Assert.True(definition.Hidden); // no editor in the Preferences window
         Assert.Equal(PreferenceScope.App, definition.Scope);
-        Assert.Equal(5, vm.Prefs.GetInt(PreferenceCatalog.SplashSecondsId, null));
+        Assert.Equal(0, vm.Prefs.GetInt(PreferenceCatalog.SplashSecondsId, null));
 
         var tab = await h.ConnectAsync("Splash");
-        tab.Input.Submit("#CALL %pref(SplashSeconds, 0)");
+        tab.Input.Submit("#CALL %pref(SplashSeconds, 7)");
         Ui.Drain();
-        Assert.Equal(0, vm.Prefs.GetInt(PreferenceCatalog.SplashSecondsId, null));
+        Assert.Equal(7, vm.Prefs.GetInt(PreferenceCatalog.SplashSecondsId, null));
         tab.Input.Submit("#CALL %pref(SplashSeconds, 500)");
         Ui.Drain();
         Assert.Equal(120, vm.Prefs.GetInt(PreferenceCatalog.SplashSecondsId, null)); // clamped

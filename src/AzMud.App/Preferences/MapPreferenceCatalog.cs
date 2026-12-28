@@ -90,11 +90,11 @@ public static class MapPreferenceCatalog
             new(null, false, "ShowTested", "ShowRoomNum"), new(null, false, "DrawDoNotEnter"), new(null, false, "TrackWindow"),
             new(null, false, "ColorvNum", "RealCol"),
             new("Set Map Font", false, "FontName", "FontSize", "FontStyle", "FontCol"),
-            new(AzMud, true, "UseRoomName", "ShowGrid")),
+            new(AzMud, true, "ClassicLook", "UseRoomName", "ShowGrid")),
         new("Appearance", "Colors",
             new(null, false, "Color", "RoomCol", "LineCol", "BelowCol", "AboveCol", "SelectCol"),
             new(null, false, "FillBelow", "FillAbove"),
-            new(AzMud, true, "GridCol", "MapCmudColors")),
+            new(AzMud, true, "GridCol", "EdgeLightCol", "EdgeDarkCol", "MapCmudColors")),
         new("Configuration", "Room Name",
             new(null, false, "MapCaptureName", "MapNameLine", "MapVnumPattern"), new(null, false, "MapNameAfterPrompt"),
             new(null, false, "MapNamePeriod", "MapNameProperCase"),
@@ -115,10 +115,10 @@ public static class MapPreferenceCatalog
         new("Configuration", FailedMovesPage,
             new MapPreferenceGroup(null, true, "MapFailures")),
         new("Interface", "Interface",
-            new(null, false, "Snap", "ShowOutput"),
+            new(null, false, "Snap", "AutoCenter", "ShowOutput"),
             new("Auto Connect", false, "AutoConnect", "AutoConnectKeypad", "ConnectStub"),
             new(null, false, "RoomHint"),
-            new(AzMud, true, "DragSelect", "AlwaysConnect"),
+            new(AzMud, true, "NestedZones", "DragSelect", "AlwaysConnect"),
             new("Grid of the zone {zone}", true, GridXId, GridYId)),
         new("Strings and Doors", "Strings and Doors",
             new(null, false, DoorStringId, LockedDoorStringId, "DefDoor", "SendDoorDir", "AutoDoor"),
@@ -205,6 +205,28 @@ public static class MapPreferenceCatalog
         Switch("TrackWindow", "Appearance", "General", "Track session window changes", p => p.TrackWindow, (p, v) => p.TrackWindow = v,
             "When several sessions share this map, the map follows the location of whichever session window is active. " +
             "The status bar's Select tracking location chooses one by hand.", "follow active session shared map tracker");
+        list.Add(new MapIniOption(
+            new PreferenceDefinition("ClassicLook", "Appearance", "General", "Map style", PreferenceKind.Choice, defaults.ClassicLook ? "zMUD" : "azMUD")
+            {
+                Scope = PreferenceScope.Profile,
+                Choices = [new("azMUD", "azMUD"), new("zMUD", "Classic zMUD")],
+                Help = "azMUD: rooms with an outline, smooth links that thicken as you zoom in. Classic zMUD: rooms with a raised " +
+                       "1-pixel edge (the colours on the Colors tab) and crisp 1-pixel links, as zMUD 7 draws them. " +
+                       "Saved in the map's .ini under azMUD's own key, ClassicLook.",
+                Keywords = "map ini ClassicLook style look classic zmud cmud border outline edge bevel raised line width thickness",
+            },
+            p => p.ClassicLook ? "zMUD" : "azMUD", (p, v) => p.ClassicLook = v == "zMUD"));
+        list.Add(new MapIniOption(
+            new PreferenceDefinition("NestedZones", "Interface", "Interface", "Zone list", PreferenceKind.Choice, defaults.NestedZones ? "Nested" : "Flat")
+            {
+                Scope = PreferenceScope.Profile,
+                Choices = [new("Nested", "Nested"), new("Flat", "Flat")],
+                Help = "The Zone box above the map and the Zones tab beside it. Nested: a zone's sub-zones are under it, as in zMUD. " +
+                       "Flat: all zones in one list by name. A zone's parent is set in its Zone Properties. " +
+                       "Saved in the map's .ini under azMUD's own key, NestedZones.",
+                Keywords = "map ini NestedZones zone zones nested tree flat linear list sub-zones subzones parent child indent",
+            },
+            p => p.NestedZones ? "Nested" : "Flat", (p, v) => p.NestedZones = v == "Nested"));
         Switch("UseRoomName", "Appearance", "General", "Show room names on the map", p => p.UseRoomName, (p, v) => p.UseRoomName = v);
         Switch("ShowGrid", "Appearance", "General", "Show the grid", p => p.ShowGrid, (p, v) => p.ShowGrid = v,
             "In edit mode too. Also View › Grid › Grid.");
@@ -260,12 +282,26 @@ public static class MapPreferenceCatalog
         Colour("GridCol", "Appearance", "Colors", "Grid color", p => p.GridColor, (p, v) => p.GridColor = v,
             "The grid (Show the grid, and edit mode). The map's GridCol key, which cMUD's window has no control for; a zone's own " +
             "grid colour wins.");
+        Colour("EdgeLightCol", "Appearance", "Colors", "Room edge light color", p => p.EdgeLightColor, (p, v) => p.EdgeLightColor = v,
+            "Map style Classic zMUD: the top and left edge of rooms (zMUD: white).");
+        Colour("EdgeDarkCol", "Appearance", "Colors", "Room edge dark color", p => p.EdgeDarkColor, (p, v) => p.EdgeDarkColor = v,
+            "Map style Classic zMUD: the bottom and right edge of rooms (zMUD: grey).");
         Switch("FillBelow", "Appearance", "Colors", "Solid below", p => p.FillBelow, (p, v) => p.FillBelow = v,
             "Shades the level below.", "Shade the level below");
         Switch("FillAbove", "Appearance", "Colors", "Solid above", p => p.FillAbove, (p, v) => p.FillAbove = v,
             "Shades the level above.", "Shade the level above");
         Switch("Snap", "Interface", "Interface", "Snap to grid", p => p.Snap, (p, v) => p.Snap = v,
             "Dragged rooms, new rooms and bends snap to the zone's grid. Also View › Grid › Snap to Grid.", "Snap rooms and bends to the grid");
+        list.Add(new MapIniOption(
+            new PreferenceDefinition("AutoCenter", "Interface", "Interface", "Follow my location", PreferenceKind.Choice, defaults.AutoCenter ? "1" : "0")
+            {
+                Scope = PreferenceScope.Profile,
+                Choices = [new("0", "Scroll when it reaches the edge"), new("1", "Keep it centred on every move")],
+                Help = "With Keep My Location Centred on (the map's right-click menu), how the map follows you: it scrolls only when " +
+                       "your room would go off the edge of the view, or it centres on your room after every move. Saved as the map's AutoCenter key.",
+                Keywords = "map ini AutoCenter auto centre center follow location scroll edge every move",
+            },
+            p => p.AutoCenter ? "1" : "0", (p, v) => p.AutoCenter = v == "1"));
         Switch("ConnectStub", "Interface", "Interface", "Only autoconnect stub exits", p => p.ConnectStub, (p, v) => p.ConnectStub = v,
             "When mapping, a move to where a room of the same name already is links to it, if its exit back is unexplored (a stub) or missing.",
             "Connect new rooms to unexplored exits");

@@ -263,6 +263,13 @@ public sealed class SessionMapper : IDisposable
     /// </summary>
     public async Task<bool> OpenAsync(string path)
     {
+        // A zMUD map has to be converted, and the original is never written: open the converted copy.
+        if (await Task.Run(() => ZMudMapImporter.IsZMudMap(path)))
+        {
+            if (SessionDirectory is not null) return await ImportAsync(path) is not null;
+            Status($"{Path.GetFileName(path)} is a zMUD map. Open a session first: azMUD converts the map into the session's folder.");
+            return false;
+        }
         MapLease lease;
         try
         {
@@ -309,18 +316,26 @@ public sealed class SessionMapper : IDisposable
     {
         var source = Path.GetFullPath(path);
         var target = source;
-        if (!inPlace && SessionDirectory is { } dir && !AppPaths.IsInside(source, dir))
+        var convert = await Task.Run(() => ZMudMapImporter.IsZMudMap(source));
+        if (convert && SessionDirectory is null)
         {
-            try { target = SessionMaps.CopyIntoSession(source, dir); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            Status($"{Path.GetFileName(source)} is a zMUD map. Open a session first: azMUD converts the map into the session's folder.");
+            return null;
+        }
+        if (convert || !inPlace && SessionDirectory is not null && !AppPaths.IsInside(source, SessionDirectory))
+        {
+            var dir = SessionDirectory!;
+            try { target = await Task.Run(() => SessionMaps.CopyIntoSession(source, dir)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException)
             {
                 Status($"Could not copy {Path.GetFileName(source)} into the session folder: {ex.Message}");
                 return null;
             }
         }
         if (!await OpenAsync(target)) return null;
+        if (convert) Settings = ZMudMapSetup.SettingsFor(source, Map!.Database, Settings);
         if (!string.Equals(source, target, StringComparison.Ordinal) && Lease?.Warning is null)
-            Status($"Map {Path.GetFileName(source)} copied into the session folder ({target}) and opened: {Map!.NumRooms} rooms. " +
+            Status($"Map {Path.GetFileName(source)} {(convert ? "converted from zMUD" : "copied")} into the session folder ({target}) and opened: {Map!.NumRooms} rooms. " +
                    $"The original is not changed.");
         return target;
     }
@@ -440,6 +455,8 @@ public sealed class SessionMapper : IDisposable
         }
 
         map.Tracker.CurrentRoomChanged += OnRoomChanged;
+        map.Tracker.LocationSought += OnLocationSought;
+        map.Tracker.RoomReloaded += OnRoomReloaded;
         map.WalkWaitChanged += OnWalkerChanged; // a walk waiting in a Pause room shows as paused
         map.Tracker.RoomCreated += OnRoomCreated;
         _walker = new MapWalker(map.Tracker, _time, _dispatcher.Post);
@@ -606,10 +623,25 @@ public sealed class SessionMapper : IDisposable
             Status(Map is null ? "No map is open." : "Not connected.");
             return false;
         }
+        if (mode == MapLookMode.Find && map.Tracker.Mode == MapperMode.Off)
+        {
+            Status("The mapper is off, so it cannot find where you are: turn on Follow first.");
+            return false;
+        }
         map.ExpectLook(mode);
         client.SubmitInput(map.LookCommand);
         return true;
     }
+
+    private void OnRoomReloaded(object? sender, MapRoom room) => Status($"Room {room.Id} was read again: {room.Name}");
+
+    /// <summary>Says what Find Location on MUD found: the marker may not move, and a guess should be known as one.</summary>
+    private void OnLocationSought(object? sender, RoomMatch match) => Status(match switch
+    {
+        { Room: null } => "No room on the map looks like this one.",
+        { Room: { } r, Candidates: > 1 } => $"{match.Candidates} rooms look like this one: took the nearest, room {r.Id}. If that is wrong, walk a step and find again.",
+        { Room: { } r } => $"You are in room {r.Id}.",
+    });
 
     /// <summary>Saves (unless <paramref name="save"/> is false) and detaches the map.</summary>
     public void Close(bool save = true)
@@ -621,6 +653,8 @@ public sealed class SessionMapper : IDisposable
         map.PreferencesChanged -= OnMapPreferencesChanged;
         Registry.PreferencesApplied -= OnSharedPreferencesApplied;
         map.Tracker.CurrentRoomChanged -= OnRoomChanged;
+        map.Tracker.LocationSought -= OnLocationSought;
+        map.Tracker.RoomReloaded -= OnRoomReloaded;
         map.WalkWaitChanged -= OnWalkerChanged;
         map.Tracker.RoomCreated -= OnRoomCreated;
         RememberLocation(map, map.CurrentRoomId);
@@ -852,7 +886,7 @@ public sealed class SessionMapper : IDisposable
     {
         if (line.IsLocal || Map is not { } map) return;
         var text = line.Text;
-        if (_failures.Process(text, map.Tracker))
+        if (_failures.Process(_capture?.WithoutPrompt(text) ?? text, map.Tracker))
         {
             _capture?.Reset();
             return;
