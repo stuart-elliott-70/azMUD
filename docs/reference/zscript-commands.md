@@ -234,6 +234,7 @@ The categories come from the help's Scripting Reference pages (`cmud_ref_*`) and
 | SQL (v3) | `#SQLDB` `#SQLCLOSE` |
 | Automapper | `#CONFIGURE` `#DESCRIBE` `#DOOR` `#FIND` `#LOCATION` (v3) `#LOOK` `#MAKEROOM` `#MAPQUERY` `#MERGE` `#MOVE` `#NODIR` `#NOMAP` `#OK` `#PORTAL` `#QUEUE` `#RECALL` `#TAG` `#TELEPORT` `#TRACK` (v3) `#UNLOC` (v3) `#UNPORTAL` `#WITHLOC` (v3) `#ZONE` (DB only) |
 | Paths | `#BACKUP` `#MAP` `#MARK` `#PATH` `#PATHHIGH` `#RECORD` `#RETRACE` `#UNPATH` (v3) |
+| Automapper (azMUD) | `#FINDROOM` `#REMAP` `#REREAD` |
 | Speedwalking (slow walk) | `#OK` `#PAUSE` `#SLOW` `#STEP` `#STOP` `#WALK` |
 | Tick timer | `#T?` `#TIMER` `#TSET` `#TZERO` |
 | Timers in a window (azMUD) | `#COUNTDOWN` `#DELETETIMER` `#PAUSETIMER` `#RESETTIMER` `#SETTIMER` `#STARTTIMER` `#STOPTIMER` |
@@ -5671,4 +5672,56 @@ Commands azMUD adds; cMUD 3.34 does not have them.
 - Removes the room type; its rooms become type 0. Type 0 cannot be removed. Needs Edit map.
 
 **Example:** `#UNROOMKIND shop`
+
+### #FINDROOM
+
+**Syntax:** `#FINDROOM pattern [variable]`
+
+- **Min. abbreviation:** `#FINDROOM`
+- **Params:** p1 `PatternStr` — text of the line just before the description; p2 `VarName` (optional) — the variable that gets the room's number
+
+**Semantics**
+
+- Finds a place the MUD shows you a picture of, such as in a crystal ball: takes the description and the exits line after the last line with the pattern, and lists the rooms of the map that fit best.
+- Puts the best room's number in the variable, or 0 when no room fits.
+- Says when it is only a guess: scenery that many rooms share tells little.
+- Also compares with every text `#REREAD` has seen in a room.
+
+**Example:** `#FINDROOM {in the crystal ball you see} BallRoom`, then `#WALK @BallRoom`
+
+**See also:** `#REREAD`, `#FIND`, `#WALK`
+
+### #REMAP
+
+**Syntax:** `#REMAP zone`
+
+- **Min. abbreviation:** `#REMAP`
+- **Params:** p1 `String` — the zone's name or number
+
+**Semantics**
+
+- Starts a zone again, for places that are different on every visit: deletes the zone's rooms, makes one empty room, moves you there and turns Edit map on.
+- `#LOOK` then fills the room in, and walking maps the rest.
+
+**Example:** `#REMAP {Maze};#LOOK`
+
+**See also:** `#LOOK`, `#MAKEROOM`
+
+### #REREAD
+
+**Syntax:** `#REREAD [command]`
+
+- **Min. abbreviation:** `#REREAD`
+- **Params:** p1 `String` (optional) — a move; without it, the look command
+
+**Semantics**
+
+- Sends the command, and replaces the description of the room you are then in by the MUD's text, for places whose scenery changes. Works with Edit map off.
+- Changes nothing when the room's exits are not the map's: then the map is somewhere else.
+- Keeps every text seen in a file next to the map (`name.texts.json`), for `#FINDROOM`.
+- Raises the event `onRoomReread`: `%1` is the room's number, `%2` is 1 (0: other exits), `%3` is 1 when the room was seen with this text before.
+
+**Examples:** `#REREAD`, `#REREAD {ne}`
+
+**See also:** `#FINDROOM`, `#LOOK`
 
