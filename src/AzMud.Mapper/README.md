@@ -312,8 +312,9 @@ the name, `ExitPattern` (`ExitPatternFor`: kept, the standard one, or built from
 
 **Failed moves.** cMUD users write `#TRIGGER {You can't go that direction} {#NODIR}`; `MoveFailureDetector` builds it in:
 a line matching one of its patterns (case-insensitive regexes; invalid ones are matched literally) while moves are queued
-cancels the last queued move, as `#NODIR` does. The defaults cover the common codebases ("Alas, you cannot go that
-way", "You can't go that direction", "There is no exit in that direction", "The door is closed"). `RoomTracker`
+cancels the oldest queued move (the MUD answers in the order the moves were sent). The defaults cover the common codebases ("Alas, you cannot go that
+way", "You can't go that direction", "There is no exit in that direction", "The door is closed", "You bump into the hedge"). While mapping, moves
+sent ahead that have no exit here are also dropped when the room that arrives leads back along a later one only. `RoomTracker`
 raises `MovesCancelled` with the removed moves.
 
 **Walking** (`AzMud.Mapper.Walking.MapWalker`), cMUD's three speedwalk modes ("Speedwalking with the Map", `%walkmode`,

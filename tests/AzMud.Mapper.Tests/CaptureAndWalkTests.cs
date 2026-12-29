@@ -121,8 +121,9 @@ public sealed class CaptureAndWalkTests
         // Nothing queued: a failure message changes nothing.
         Assert.False(detector.Process("You can't go that way.", Tracker));
 
-        foreach (var text in new[] { "You can't go that way.", "You cannot go that direction.", "There is no exit in that direction.", "The door is closed." })
+        foreach (var text in new[] { "You can't go that way.", "You cannot go that direction.", "There is no exit in that direction.", "The door is closed.", "The walls resist your pushes.", "The smoke makes it impossible to proceed in that direction.", "There is no way through the rock.", "You push, but the wall hasn't moved.", "You hover your foot over the pit.", "The guard blocks you.", "The storm is fearsome in that direction." })
             Assert.True(detector.IsFailure(text), text);
+        Assert.False(detector.IsFailure("You bump into the herd of horses.")); // a fight
         // Custom patterns, and text that is not a valid regex is matched literally.
         var custom = new MoveFailureDetector(["^Ouch", "you bump into [a wall"]);
         Assert.True(custom.IsFailure("Ouch! A wall."));
@@ -335,6 +336,10 @@ public sealed class CaptureAndWalkTests
         Assert.Equal(3, back.SafeWalkBurst);
         Assert.Equal((WalkMode.Slow, 2500, false, true), (back.WalkMode, back.SlowWalkTimeoutMs, back.TimeoutAbortsWalk, back.UseCmudColors));
         Assert.Equal(MoveFailureDetector.DefaultPatterns, MapperSettings.Load(new Dictionary<string, string>()).FailurePatterns);
+        // Settings that saved the earlier defaults get the new ones.
+        var earlier = new Dictionary<string, string>();
+        new MapperSettings { FailurePatterns = MoveFailureDetector.EarlierDefaults.ToList() }.Save(earlier);
+        Assert.Equal(MoveFailureDetector.DefaultPatterns, MapperSettings.Load(earlier).FailurePatterns);
         Assert.Null(MapperSettings.Load(new Dictionary<string, string>()).WalkMode);
 
         var options2 = back.ToTextCaptureOptions(spec => spec == "bold yellow" ? Yellow : null);

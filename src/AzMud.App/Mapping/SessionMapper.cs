@@ -879,8 +879,7 @@ public sealed class SessionMapper : IDisposable
     }
 
     /// <summary>
-    /// A line from the MUD (after triggers; gagged lines never arrive): failure messages cancel the last queued move
-    /// (cMUD's <c>#NODIR</c> trigger), and the text capture reads rooms from the rest.
+    /// A line from the MUD (after triggers; gagged lines never arrive): failure messages cancel the oldest queued move, and the text capture reads rooms from the rest.
     /// </summary>
     private void OnLine(object? sender, StyledLine line)
     {

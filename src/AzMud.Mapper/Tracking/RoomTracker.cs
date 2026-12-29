@@ -355,6 +355,44 @@ public sealed class RoomTracker
         MovesCancelled?.Invoke(this, removed);
     }
 
+    /// <summary>
+    /// The MUD refused a move (a failure message): it answers the commands in the order they were sent, so that is the
+    /// <b>oldest</b> queued move. The moves after it are worked out again from the current room.
+    /// </summary>
+    public void FailMove()
+    {
+        if (_queue.Count == 0) return;
+        var failed = _queue[0];
+        _queue.RemoveAt(0);
+        if (_queue.Count > 0) RequeueMoves([]);
+        else
+        {
+            _movesSent.Clear();
+            QueueChanged?.Invoke(this, EventArgs.Empty);
+        }
+        MovesCancelled?.Invoke(this, [failed]);
+    }
+
+    /// <summary>
+    /// While mapping, moves sent ahead can be refused in words the mapper does not know ("You bump into the hedge").
+    /// When the oldest queued move has no exit here, a later one has, and the exits of the room that arrived lead back
+    /// along the later one only, the moves before it did not happen and must not make rooms.
+    /// </summary>
+    private void DropRefusedMoves(RoomObservation arrived)
+    {
+        if (!Mapping || _queue.Count < 2 || arrived.Source == "#OK" || arrived.Exits is not { } there || LastObservation?.Exits is not { } here) return;
+        var fromExits = here.Select(e => RoomFinder.Key(e.Direction)).ToHashSet();
+        var backExits = there.Select(e => RoomFinder.Key(e.Direction)).ToHashSet();
+        bool Possible(PendingMove m) => !MapDirs.IsStandard(m.Direction) || m.Exit is { IsStub: false } || m.Portal is not null
+            || fromExits.Contains(RoomFinder.Key(m.Direction.ToString()));
+        bool LeadsBack(PendingMove m) => backExits.Contains(RoomFinder.Key(m.Direction.Reverse().ToString()));
+        if (ResolveExit(_queue[0], _currentRoomId) is { IsStub: false }) return;
+        var made = _queue.FindIndex(Possible);
+        if (made <= 0 || !MapDirs.IsStandard(_queue[made].Direction) || LeadsBack(_queue[0]) || !LeadsBack(_queue[made])) return;
+        _queue.RemoveRange(0, made);
+        RequeueMoves([]);
+    }
+
     /// <summary>Clears the direction queue.</summary>
     public void ClearQueue() => CancelMove(all: true);
 
@@ -500,6 +538,7 @@ public sealed class RoomTracker
     private TrackResult Identify(RoomObservation observation, int forcedRoomId)
     {
         if (Mode == MapperMode.Off) return new TrackResult(TrackOutcome.Stayed, CurrentRoom);
+        DropRefusedMoves(observation);
         PendingMove? move = null;
         if (_queue.Count > 0)
         {

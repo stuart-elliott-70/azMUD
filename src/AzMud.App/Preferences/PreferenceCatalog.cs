@@ -1721,7 +1721,7 @@ public sealed partial class PreferenceCatalog
 
         l.Add(M("MapFailures", MapPreferenceCatalog.FailedMovesPage, "failures", "Messages that cancel a move", PreferenceKind.MultilineText,
             string.Join("\n", MoveFailureDetector.DefaultPatterns),
-            "One regular expression per line (plain text matches literally). A match cancels the last queued move, like a #NODIR trigger; a Slow walk pauses.")
+            "One regular expression per line (plain text matches literally). A match cancels the oldest queued move, as the MUD answers in order; a Slow walk pauses.")
             with { AllowEmpty = true });
 
         // Speedwalking.

@@ -328,6 +328,7 @@ public sealed class MapperSettings
         s.BlankLineEndsParagraph = B("capture.prompt.blank", s.BlankLineEndsParagraph);
         if (Get("failures") is { } failures)
             s.FailurePatterns = failures.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (s.FailurePatterns.SequenceEqual(MoveFailureDetector.EarlierDefaults)) s.FailurePatterns = MoveFailureDetector.DefaultPatterns.ToList();
         if (Enum.TryParse<WalkMode>(Get("walk"), true, out var walk)) s.WalkMode = walk;
         s.SlowWalkTimeoutMs = Math.Clamp(I("walk.timeout", s.SlowWalkTimeoutMs), 100, 600_000);
         s.TimeoutAbortsWalk = B("walk.timeoutaborts", s.TimeoutAbortsWalk);

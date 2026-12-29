@@ -493,12 +493,26 @@ public sealed class ParagraphRoomCapture(TextCaptureOptions? options = null) : I
 
 /// <summary>
 /// cMUD's "you can't go that way" handling (<c>#TRIGGER {You can't go that direction} {#NODIR}</c>): when a line
-/// matches one of the failure patterns while moves are queued, the last queued move is cancelled, as <c>#NODIR</c> does.
+/// matches one of the failure patterns while moves are queued, the oldest queued move is cancelled: the MUD answers in order.
 /// </summary>
 public sealed class MoveFailureDetector
 {
     /// <summary>Failure messages of common MUD codebases (Diku/Merc/ROM, Aardwolf, LP, IRE).</summary>
     public static IReadOnlyList<string> DefaultPatterns { get; } =
+    [
+        .. EarlierDefaults,
+        @"^You (?:[\w ]+ and )?bump into (?:a|an|the) (?:\w+ )?(?:hedge|wall|rock|door|gate|tree|bush|fence|ice)\b",
+        @"^The (?:\w+ )?walls? resists? your push",
+        @"\bimpossible to proceed in that direction",
+        @"^There is no way through ",
+        @"\bthe wall hasn.t moved\b",
+        @"^You hover your foot over ",
+        @"^(?:The|A|An) .+ blocks you(?:r (?:way|path))?[.!]?$",
+        @"\bfearsome in that direction",
+    ];
+
+    /// <summary>The defaults of earlier versions: settings that saved them unchanged get the new ones.</summary>
+    internal static IReadOnlyList<string> EarlierDefaults =>
     [
         @"^(?:Alas, )?You can(?:not|'t) go that way",
         @"^You can(?:not|'t) go that direction",
@@ -526,11 +540,11 @@ public sealed class MoveFailureDetector
         return false;
     }
 
-    /// <summary>Cancels the last queued move of <paramref name="tracker"/> when <paramref name="line"/> is a failure message. Returns true if it did.</summary>
+    /// <summary>Cancels the oldest queued move of <paramref name="tracker"/> when <paramref name="line"/> is a failure message. Returns true if it did.</summary>
     public bool Process(string line, RoomTracker tracker)
     {
         if (tracker.Queue.Count == 0 || !IsFailure(line)) return false;
-        tracker.CancelMove();
+        tracker.FailMove();
         return true;
     }
 

@@ -275,6 +275,53 @@ public sealed class TrackingTests
     }
 
     [Fact]
+    public void Refused_moves_in_a_pasted_route_make_no_rooms()
+    {
+        // A hedge maze: the first "s" of the route never reached the MUD, so later steps ran into hedges.
+        var detector = new MoveFailureDetector();
+        Tracker.Mode = MapperMode.Map;
+        Tracker.SetCurrentRoom(3);
+        Tracker.NotifyMove("u");
+        var start = Tracker.OnRoomInfo(Room("Oak", null, "e", "s", "u")).Room!;
+        foreach (var c in "sseeseneneene") Tracker.NotifyMove(c.ToString());
+        void Bump(string line = "You bump into the hedge. Ouch!") => Assert.True(detector.Process(line, Tracker));
+        MapRoom Arrive(params string[] exits) => Tracker.OnRoomInfo(Room("Hedges", null, exits)).Room!;
+        Arrive("n", "s", "w");
+        Arrive("n", "s");
+        Bump();
+        Bump();
+        Arrive("e", "n", "s", "w");
+        Arrive("e", "w");
+        Bump("You turn round and bump into a hedge.");
+        Arrive("n", "s", "w");
+        var last = Arrive("s", "w");
+        for (var i = 0; i < 4; i++) Bump();
+        Assert.Empty(Tracker.Queue);
+        Assert.Equal(last.Id, Tracker.CurrentRoomId);
+        Assert.Equal((start.X + 480, start.Y + 480), (last.X, last.Y));
+        Assert.Equal(17, _map.Database.Rooms.Count);
+    }
+
+    [Fact]
+    public void Moves_without_an_exit_are_dropped_when_the_next_room_leads_back_another_way()
+    {
+        Tracker.Mode = MapperMode.Map;
+        Tracker.SetCurrentRoom(3);
+        Tracker.NotifyMove("u");
+        var start = Tracker.OnRoomInfo(Room("Loft", null, "s", "d")).Room!;
+        foreach (var c in "ees") Tracker.NotifyMove(c.ToString());
+        var r = Tracker.OnRoomInfo(Room("Attic", null, "n", "s")); // the refusals were in words nobody knows
+        Assert.Equal((start.X, start.Y + 240), (r.Room!.X, r.Room.Y));
+        Assert.Empty(Tracker.Queue);
+
+        // A hidden exit: the room leads back the way we went, so the move counts.
+        foreach (var c in "ws") Tracker.NotifyMove(c.ToString());
+        r = Tracker.OnRoomInfo(Room("Closet", null, "e"));
+        Assert.Equal((start.X - 240, start.Y + 240), (r.Room!.X, r.Room.Y));
+        Assert.Single(Tracker.Queue);
+    }
+
+    [Fact]
     public void Automapping_places_new_rooms_at_neighbour_coordinates_and_links_both_ways()
     {
         Tracker.Mode = MapperMode.Map;

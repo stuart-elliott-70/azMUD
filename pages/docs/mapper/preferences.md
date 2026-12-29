@@ -112,7 +112,7 @@ The three prompt-wait options are saved in the map's `.ini`.
 
 ### Failed moves
 
-**Messages that cancel a move** is one regular expression per line, with plain text matching literally. A match cancels the last queued move, like a [[#NODIR]] trigger, and pauses a Slow walk. See [Failed moves](following.md#failed-moves).
+**Messages that cancel a move** is one regular expression per line, with plain text matching literally. A match cancels the oldest queued move and pauses a Slow walk. See [Failed moves](following.md#failed-moves).
 
 ## Interface
 
