@@ -664,6 +664,16 @@ public sealed class FakeMap : IMapService
         return p.Enabled;
     }
 
+    /// <summary>#REMAP calls.</summary>
+    public List<string> RestartedZones { get; } = new();
+
+    public int RestartZone(string zone)
+    {
+        if (Zones.All(z => z.Name != zone)) return -1;
+        RestartedZones.Add(zone);
+        return 1;
+    }
+
     /// <summary>#MAKEROOM calls: (direction, name, description, from).</summary>
     public List<(string Direction, string? Name, string? Description, int From)> MadeRooms { get; } = new();
 

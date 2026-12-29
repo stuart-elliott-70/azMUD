@@ -301,6 +301,12 @@ public interface IMapService
     /// </summary>
     int MakeRoom(string direction, string? name = null, string? description = null, int fromRoomId = -1) => -1;
 
+    /// <summary>
+    /// <c>#REMAP zone</c>: deletes the zone's rooms, puts one new, empty room in it and moves the marker there, mapping
+    /// (Edit map on). Returns the new room's key, or -1 when there is no such zone.
+    /// </summary>
+    int RestartZone(string zone) => -1;
+
     /// <summary><c>#MERGE</c>: merges the rooms stacked on <paramref name="roomId"/>'s position into it. Returns the number merged.</summary>
     int MergeRooms(int roomId) => 0;
 

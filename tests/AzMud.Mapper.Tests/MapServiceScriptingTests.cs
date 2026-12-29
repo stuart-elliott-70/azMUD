@@ -156,6 +156,35 @@ public sealed class MapServiceScriptingTests
     }
 
     [Fact]
+    public void Remap_starts_a_zone_again_with_one_room()
+    {
+        var db = _map.Database;
+        var zone = _map.Editor.AddZone("Maze of the day");
+        var a = _map.Editor.AddRoom(zone.Id, 0, 0, 0, "Old");
+        var b = _map.Editor.AddRoom(zone.Id, 240, 0, 1, "Old too");
+        _map.Editor.LinkRooms(a.Id, MapDir.East, b.Id, MapDir.West);
+        _map.SetCurrentRoom(3);
+        _map.EnforceLock = true;
+        _map.Tracker.Mode = MapperMode.Follow;
+        var others = db.Rooms.Count(r => r.ZoneId != zone.Id);
+
+        Assert.Equal(-1, Svc.RestartZone("No such zone"));
+        Assert.True(_map.Locked);
+        var id = Svc.RestartZone("maze of the day");
+        Assert.Equal(id, Assert.Single(db.Rooms, r => r.ZoneId == zone.Id).Id);
+        Assert.Equal(id, _map.CurrentRoomId);
+        Assert.Equal("", db.GetRoom(id)!.Name);
+        Assert.Empty(db.ExitsFrom(a.Id));
+        Assert.Equal(others, db.Rooms.Count(r => r.ZoneId != zone.Id));
+        Assert.Equal(MapperMode.Map, _map.Tracker.Mode);
+
+        _map.Editor.Undo();
+        Assert.NotNull(db.GetRoom(a.Id));
+        Assert.Equal(b.Id, db.FindExit(a.Id, MapDir.East)!.ToId);
+        Assert.Null(db.GetRoom(id));
+    }
+
+    [Fact]
     public void Merge_combines_stacked_rooms()
     {
         // A duplicate of room 5 stacked on it, reached from room 8 (north) and with a note.

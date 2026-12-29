@@ -973,6 +973,24 @@ public sealed class MapService : IMapService
     int IMapService.MakeRoom(string direction, string? name, string? description, int fromRoomId) =>
         MakeRoom(direction, name, description, fromRoomId)?.Id ?? -1;
 
+    /// <summary>
+    /// <c>#REMAP zone</c>: starts an existing zone again, for places that are different on every visit. Its rooms go, one
+    /// empty room is made at its origin, and the marker moves there. It switches to Map mode, so that the rooms walked into
+    /// are mapped. One undo step.
+    /// </summary>
+    public int RestartZone(string zone)
+    {
+        if (zone.Trim().Length == 0 || Database.FindZone(zone.Trim()) is not { } z) return -1;
+        Tracker.Mode = MapperMode.Map;
+        Locked = false;
+        using var g = Editor.Group("Start zone again");
+        var old = Database.Rooms.Where(r => r.ZoneId == z.Id).Select(r => r.Id).ToList();
+        var room = Editor.AddRoom(z.Id, 0, 0, 0);
+        Tracker.SetCurrentRoom(room.Id, clearQueue: true);
+        foreach (var id in old) Editor.DeleteRoom(id);
+        return room.Id;
+    }
+
     /// <summary><c>#MERGE</c>: merges the rooms stacked on <paramref name="roomId"/>'s position into it (see <see cref="MapEditor.MergeRooms"/>).</summary>
     public int MergeRooms(int roomId)
     {

@@ -10,6 +10,17 @@ namespace AzMud.ZScript.Tests;
 /// </summary>
 public sealed class MapperEditingTests : ScriptTestBase
 {
+    [Fact]
+    public void Remap_starts_a_zone_again()
+    {
+        var map = CreateMap();
+        Run("#REMAP {Town}");
+        Assert.Equal(["Town"], map.RestartedZones);
+        Run("#REMAP {Atlantis}");
+        Assert.Contains(Host.Errors, e => e.Contains("not found"));
+        Assert.Single(map.RestartedZones);
+    }
+
     private FakeMap CreateMap()
     {
         var map = new FakeMap();

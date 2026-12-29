@@ -160,6 +160,12 @@ internal static partial class CommandRegistrations
             else if (!tracked) state.MoveScriptingLocation(map, room);
             return Flow.Normal;
         });
+        // azMUD's: a zone that is different on every visit starts again with one empty room, where you are.
+        Reg("REMAP", c =>
+        {
+            if (RequireMap(c) is { } map && map.RestartZone(c.Text(0).Trim()) < 0) c.Warn($"zone \"{c.Text(0)}\" not found");
+            return Flow.Normal;
+        });
         Reg("MERGE", c =>
         {
             if (RequireMap(c) is { } map) map.MergeRooms(MapperState.For(c.Engine).CurrentRoom(map));

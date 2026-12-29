@@ -71,6 +71,7 @@ Setting a flag from [[%roomflags]] replaces the whole string, so read it first i
 | [[#NOMAP]] | Makes the text capture skip a line |
 | [[#LOOK]], [[#FIND]] | Re-read the current room, or find the room, using the look command |
 | [[#MAKEROOM]] | Creates a room in a direction |
+| `#REMAP zone` | Starts a zone again, for places that are different on every visit: deletes its rooms, makes one empty room, moves you there and turns Edit map on. `#LOOK` then fills the room in |
 | [[#MERGE]] | Merges rooms stacked on the current one |
 | [[#QUEUE]] | Recomputes the queued moves |
 | [[#CONFIG]] (`#CONFIGURE`) | Loads a mapper configuration file |

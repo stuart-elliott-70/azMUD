@@ -283,6 +283,7 @@ Language features (parser and interpreter) are covered by the tests in `tests/Az
 | #ELSEIF | `#ELSEIF (cond) {cmds}` after an `#IF` |
 | #GMCP | same as `#SENDGMCP` |
 | #CLAUDE | `#CLAUDE [text]`: the Claude assistant's pane, with an optional message for Claude (azMUD's own) |
+| #REMAP |  |
 | #COUNTDOWN |  |
 | #SETTIMER |  |
 | #STARTTIMER |  |
