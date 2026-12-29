@@ -34,6 +34,8 @@ This is a fork of [peter-dolkens/azMUD](https://github.com/peter-dolkens/azMUD).
   - `#REMAP zone` starts a zone again with one empty room, for places that are different on every visit.
   - `#FINDROOM pattern [variable]` finds the room the MUD shows you a picture of, such as in a crystal ball, from its
     description and exits. It says when it is only a guess.
+  - `#REREAD [command]` takes over the text of the room you walk into, with Edit map off too, for places whose scenery
+    changes. Every text seen is kept next to the map, and `#FINDROOM` compares with all of them.
 - **Countdown timers**: a Timers window with an editor, a toolbar button, `#COUNTDOWN` and `%countdown`. A timer runs for
   a length of time or until a time of day (`5:30pm`). See the [Timers guide](pages/docs/guides/timers.md).
 - **zMUD import**: zMUD 7 maps (`.mdb`) are converted to `.dbm`, and `.mud` settings files keep more of their triggers,

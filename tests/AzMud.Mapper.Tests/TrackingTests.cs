@@ -274,6 +274,57 @@ public sealed class TrackingTests
         Assert.Equal(10, _map.Database.Rooms.Count);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Reread_takes_over_the_text_of_the_room_a_move_leads_to(bool fast)
+    {
+        var reread = new List<(int, bool, bool)>();
+        Tracker.RoomReread += (_, e) => reread.Add((e.Room.Id, e.Fits, e.Known));
+        _map.EnforceLock = true;
+        Tracker.Mode = MapperMode.Follow;
+        Tracker.Options.FastMoves = fast;
+        Tracker.SetCurrentRoom(1);
+        var exit = _map.Database.ExitsFrom(1).First(e => !e.IsStub && MapDirs.IsStandard(e.Direction));
+        var there = _map.Database.GetRoom(exit.ToId)!;
+        var (name, exits) = (there.Name, _map.Database.ExitsFrom(there.Id).Select(e => e.Direction.ToString()).ToArray());
+        Tracker.NotifyMove(exit.Direction.ToString());
+        _map.ExpectDescription();
+        Tracker.OnRoomInfo(Room(name, null, exits) with { Description = "Fresh scenery." });
+        Assert.Equal(there.Id, Tracker.CurrentRoomId);
+        Assert.Equal("Fresh scenery.", there.Description);
+        Assert.True(_map.Locked);
+        _map.ExpectDescription();
+        Tracker.OnRoomInfo(Room(name, null, "u") with { Description = "Somewhere else." });
+        Assert.Equal("Fresh scenery.", there.Description);
+        var old = Tracker.Texts.Of(there.Id)[0];
+        _map.ExpectDescription();
+        Tracker.OnRoomInfo(Room(name, null, exits) with { Description = old });
+        Assert.Equal([(there.Id, true, false), (there.Id, false, false), (there.Id, true, true)], reread);
+        // Both texts lead to the room.
+        foreach (var text in new[] { old, "Fresh scenery." })
+            Assert.Contains(RoomFinder.Rank(_map.Database, Room(name, null, exits) with { Name = null, Description = text }, 3, Tracker.Texts), f => f.Room == there && f.Likeness > 0.99);
+    }
+
+    [Fact]
+    public void Room_texts_are_kept_in_a_file_and_known_again_whatever_the_line_breaks()
+    {
+        var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            Assert.False(new RoomTexts(file).Add(7, "By day the\r\nsand is \"gold\"."));
+            Assert.False(new RoomTexts(file).Add(7, "By night the sand is grey."));
+            Assert.True(new RoomTexts(file).Add(7, "By day the sand\r\nis \"gold\"."));
+            Assert.Equal(2, new RoomTexts(file).Of(7).Count);
+            File.WriteAllText(file, "broken");
+            Assert.Empty(new RoomTexts(file).Of(7));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     [Fact]
     public void Refused_moves_in_a_pasted_route_make_no_rooms()
     {

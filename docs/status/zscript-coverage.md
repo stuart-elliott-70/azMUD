@@ -285,6 +285,7 @@ Language features (parser and interpreter) are covered by the tests in `tests/Az
 | #CLAUDE | `#CLAUDE [text]`: the Claude assistant's pane, with an optional message for Claude (azMUD's own) |
 | #REMAP |  |
 | #FINDROOM |  |
+| #REREAD |  |
 | #COUNTDOWN |  |
 | #SETTIMER |  |
 | #STARTTIMER |  |

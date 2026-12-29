@@ -30,6 +30,15 @@ public sealed class MapperEditingTests : ScriptTestBase
     }
 
     [Fact]
+    public void Reread_sends_the_move_and_waits_for_the_description()
+    {
+        var map = CreateMap();
+        Run("#REREAD {ne}");
+        Assert.Contains("ne", Host.Sent);
+        Assert.Equal([MapLookMode.Description], map.Looks);
+    }
+
+    [Fact]
     public void Remap_starts_a_zone_again()
     {
         var map = CreateMap();

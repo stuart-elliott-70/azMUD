@@ -64,6 +64,9 @@ public enum MapLookMode
 
     /// <summary><c>#FIND</c> (no arguments): find the room whose name and description match, and make it the current room.</summary>
     Find,
+
+    /// <summary><c>#REREAD</c>: only the description of the room we arrive in is written, and only when its exits are the map's.</summary>
+    Description,
 }
 
 /// <summary>
@@ -374,6 +377,9 @@ public interface IMapService
     /// The caller sends <see cref="LookCommand"/> afterwards.
     /// </summary>
     void ExpectLook(MapLookMode mode) { }
+
+    /// <summary>The next room text is the current room's (after a move: the room it leads to), and replaces its description.</summary>
+    void ExpectDescription() { }
 
     /// <summary><c>%maplocked</c>: whether the map is locked against editing (null when the mapper is not available).</summary>
     bool? MapLocked { get => null; set { } }

@@ -267,6 +267,17 @@ public sealed class RoomTracker
     /// <summary><c>#LOOK</c> read the current room again from the MUD's text.</summary>
     public event EventHandler<MapRoom>? RoomReloaded;
 
+    /// <summary>
+    /// Raised after <c>#REREAD</c>, with whether the exits were the map's (else nothing was written) and whether the room was seen
+    /// with this text before.
+    /// </summary>
+    public event EventHandler<(MapRoom Room, bool Fits, bool Known)>? RoomReread;
+
+    /// <summary>The descriptions <c>#REREAD</c> has seen.</summary>
+    public RoomTexts Texts => _texts ??= new RoomTexts(Database.FilePath is { } map ? Path.ChangeExtension(map, ".texts.json") : null);
+
+    private RoomTexts? _texts;
+
     /// <summary>Raised when automapping creates a room (cMUD <c>onRoomCreate</c>).</summary>
     public event EventHandler<MapRoom>? RoomCreated;
 
@@ -505,6 +516,45 @@ public sealed class RoomTracker
     /// exits and zone fallbacks), and in Map mode creates rooms and links for unknown territory.
     /// </summary>
     public TrackResult OnRoomInfo(RoomObservation observation)
+    {
+        if (PendingLook != MapLookMode.Description || observation.Source == "#OK") return Track(observation);
+        PendingLook = null;
+        var result = Track(observation);
+        Reread(observation);
+        return result;
+    }
+
+    /// <summary>
+    /// <c>#REREAD</c>: the MUD's text of the current room replaces the map's, with Edit map off too. Other exits than the
+    /// map's mean that the marker is somewhere else: then nothing is written.
+    /// </summary>
+    private void Reread(RoomObservation seen)
+    {
+        if (CurrentRoom is not { } room) return;
+        var fits = seen is { Description.Length: > 0, Exits: { } exits }
+            && exits.Select(e => RoomFinder.Key(e.Direction)).ToHashSet().SetEquals(RoomFinder.ExitKeys(Database, room.Id));
+        var known = false;
+        if (fits)
+        {
+            Texts.Add(room.Id, room.Description);
+            known = Texts.Add(room.Id, seen.Description!);
+            var guard = Editor.WriteGuard;
+            Editor.WriteGuard = null; // asked for by a command of its own: Edit map need not be on
+            try
+            {
+                using var scope = RecordScope();
+                if (room.Description != seen.Description) Editor.SetProperty(room, nameof(MapRoom.Description), seen.Description!);
+                if (seen.Name is { Length: > 0 } name && room.Name != name) Editor.SetProperty(room, nameof(MapRoom.Name), name);
+            }
+            finally
+            {
+                Editor.WriteGuard = guard;
+            }
+        }
+        RoomReread?.Invoke(this, (room, fits, known));
+    }
+
+    private TrackResult Track(RoomObservation observation)
     {
         Remember(observation);
         if (Options.FastMoves && Mode == MapperMode.Follow && _queue.Count == 0 && PendingLook is null)

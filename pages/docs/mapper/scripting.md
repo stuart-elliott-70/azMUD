@@ -73,6 +73,7 @@ Setting a flag from [[%roomflags]] replaces the whole string, so read it first i
 | [[#MAKEROOM]] | Creates a room in a direction |
 | `#REMAP zone` | Starts a zone again, for places that are different on every visit: deletes its rooms, makes one empty room, moves you there and turns Edit map on. `#LOOK` then fills the room in |
 | `#FINDROOM pattern [variable]` | Finds a place the MUD shows you a picture of (a crystal ball): takes the description and exits line after the last line with the pattern, lists the rooms that fit best, and puts the best one's number in the variable (0: none), for `#WALK @variable`. You stay where you are |
+| `#REREAD [command]` | Sends the command (a move, or the look command when left out) and replaces the text of the room you are then in by the MUD's, for places whose scenery changes. Works with Edit map off, and writes nothing when the exits are not the map's. Raises the event `onRoomReread` with the room's number, 1 (or 0: other exits), and 1 when the room was seen with this text before. Every text seen is kept in `name.texts.json` next to the map, and `#FINDROOM` compares with all of them |
 | [[#MERGE]] | Merges rooms stacked on the current one |
 | [[#QUEUE]] | Recomputes the queued moves |
 | [[#CONFIG]] (`#CONFIGURE`) | Loads a mapper configuration file |

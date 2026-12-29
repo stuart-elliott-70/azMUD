@@ -51,8 +51,11 @@ public static partial class RoomFinder
     /// <summary>How many words the end of a description is.</summary>
     private const int EndingWords = 10;
 
+    /// <summary>A sentence that no more rooms than this have tells where we are.</summary>
+    private const int FewRooms = 5;
+
     /// <summary>A room of the map as it is compared.</summary>
-    private sealed record Known(MapRoom Room, HashSet<string> Sentences, string[] Words, HashSet<string> Exits, HashSet<int> Named);
+    private sealed record Known(MapRoom Room, string Text, HashSet<string> Sentences, string[] Words, HashSet<string> Exits, HashSet<int> Named);
 
     /// <param name="db">The map.</param>
     /// <param name="steps">The rooms walked through, the oldest first; the last one is where we are.</param>
@@ -71,7 +74,7 @@ public static partial class RoomFinder
             if (own.Count == 0) continue;
             foreach (var s in own) count[s] = count.GetValueOrDefault(s) + 1;
             index[r.Id] = rooms.Count;
-            rooms.Add(new Known(r, own, Words(r.Description), db.ExitsFrom(r.Id).Select(ExitKey).ToHashSet(), Named(own)));
+            rooms.Add(new Known(r, r.Description, own, Words(r.Description), db.ExitsFrom(r.Id).Select(ExitKey).ToHashSet(), Named(own)));
         }
         if (rooms.Count == 0) return default;
 
@@ -112,38 +115,52 @@ public static partial class RoomFinder
     /// The rooms, how much of each fits (0 to 1), and whether it is more than a guess: the same exits, and nearly all of the
     /// text or the same landmark at its end ("... a chasm to the north."). The scenery of open land is dealt out anew all the time.
     /// </returns>
-    public static List<(MapRoom Room, double Likeness, bool Sure)> Rank(MapDatabase db, RoomObservation seen, int max)
+    public static List<(MapRoom Room, double Likeness, bool Sure)> Rank(MapDatabase db, RoomObservation seen, int max, RoomTexts? texts = null)
     {
         var rooms = new List<Known>();
         var count = new Dictionary<string, int>();
         foreach (var r in db.Rooms)
         {
             if (r.IsDeleted) continue;
-            var own = Sentences(r.Description);
-            if (own.Count == 0) continue;
-            foreach (var s in own) count[s] = count.GetValueOrDefault(s) + 1;
-            rooms.Add(new Known(r, own, Words(r.Description), db.ExitsFrom(r.Id).Select(ExitKey).ToHashSet(), Named(own)));
+            // The map's text, and the others the room is known to have at times (#REREAD).
+            var all = new List<string> { r.Description };
+            if (texts?.Of(r.Id) is { Count: > 0 } more) all.AddRange(more.Where(t => t != RoomTexts.Plain(r.Description)));
+            HashSet<string>? exitKeys = null;
+            var ofRoom = new HashSet<string>();
+            foreach (var text in all)
+            {
+                var own = Sentences(text);
+                if (own.Count == 0) continue;
+                ofRoom.UnionWith(own);
+                rooms.Add(new Known(r, text, own, Words(text), exitKeys ??= db.ExitsFrom(r.Id).Select(ExitKey).ToHashSet(), Named(own)));
+            }
+            foreach (var s in ofRoom) count[s] = count.GetValueOrDefault(s) + 1;
         }
         var (fit, likeness) = Fit(rooms, count, seen);
         var exits = seen.Exits?.Select(e => Key(e.Direction)).ToHashSet() ?? [];
         var exact = Enumerable.Range(0, rooms.Count).Any(i => fit[i] >= 0.9 && likeness[i] >= 0.9);
         var landmark = Split(seen.Description ?? "").LastOrDefault() is { } last && DirectionWord().IsMatch(last) ? last : null;
         // The MUD may word a landmark in another way ("a wall to the north", "a rampart northwards"), but not turn it:
-        // the directions of the last two sentences count too.
+        // the directions of the sentences at the end that name any count too.
         var ends = Ends(seen.Description ?? "");
         var turned = new int[rooms.Count]; // how many of them are the same, from the last back
-        if (exits.Count > 0 && ends[0] != 0)
+        if (exits.Count > 0 && ends.Length > 0)
             for (var i = 0; i < rooms.Count; i++)
-                if (likeness[i] > 0.03 && rooms[i].Exits.SetEquals(exits) && Ends(rooms[i].Room.Description) is var own && own[0] == ends[0])
+                if (likeness[i] > 0 && rooms[i].Exits.SetEquals(exits) && Ends(rooms[i].Text) is { Length: > 0 } own && own[0] == ends[0])
                 {
-                    turned[i] = ends[1] != 0 && own[1] == ends[1] ? 2 : 1;
+                    turned[i] = own.SequenceEqual(ends) ? 2 : 1;
                     fit[i] += turned[i] == 2 ? 0.75 : 0.25;
                 }
+        var alone = Enumerable.Range(0, rooms.Count).Where(i => turned[i] == 2).Select(i => rooms[i].Room.Id).Distinct().Count() == 1;
         return Enumerable.Range(0, rooms.Count).Where(i => turned[i] == 2 || likeness[i] >= MinLikeness || fit[i] >= 1)
-            .OrderByDescending(i => fit[i]).Take(max).Select(i => (rooms[i].Room, likeness[i], Sure(i))).ToList();
+            .OrderByDescending(i => fit[i]).ThenByDescending(i => rooms[i].Text == rooms[i].Room.Description) // of equals, the text seen last
+            .DistinctBy(i => rooms[i].Room.Id).Take(max).Select(i => (rooms[i].Room, likeness[i], Sure(i))).ToList();
 
-        bool Sure(int i) => exact ? likeness[i] >= 0.9
-            : landmark is not null && (turned[i] == 2 || rooms[i].Exits.SetEquals(exits) && Split(rooms[i].Room.Description).LastOrDefault() == landmark);
+        // One landmark is not much: another room that shares some of the text may have it too.
+        // The same scenery all over is chance in open land, unless something in it is found in hardly any other room.
+        bool Telling(int i) => ends.Length > 0 || rooms[i].Sentences.Any(s => count[s] <= FewRooms);
+        bool Sure(int i) => exact ? likeness[i] >= 0.9 && Telling(i)
+            : turned[i] == 2 && (ends.Length > 1 || alone) || landmark is not null && rooms[i].Exits.SetEquals(exits) && Split(rooms[i].Text).LastOrDefault() == landmark;
     }
 
     /// <summary>How well each room by itself fits what the MUD showed, and how much of that is the text.</summary>
@@ -185,6 +202,8 @@ public static partial class RoomFinder
         return (fit, likenesses);
     }
 
+    internal static HashSet<string> ExitKeys(MapDatabase db, int roomId) => db.ExitsFrom(roomId).Select(ExitKey).ToHashSet();
+
     private static string ExitKey(MapExit e) => MapDirs.IsStandard(e.Direction) ? e.Direction.ToString().ToLowerInvariant() : Key(e.Command);
 
     /// <summary>The end of a description hardly ever changes.</summary>
@@ -203,12 +222,12 @@ public static partial class RoomFinder
     [GeneratedRegex(@"\b(?:(?:north|south)(?:east|west)?|east|west)(?=(?:wards?)?\b)")]
     private static partial Regex DirectionWord();
 
-    /// <summary>The directions the last sentence names (a bit for each), and those the one before it does.</summary>
-    private static int[] Ends(string text)
-    {
-        var s = Split(text).TakeLast(2).Reverse().Select(l => Named([l]).FirstOrDefault()).ToArray();
-        return [s.ElementAtOrDefault(0), s.ElementAtOrDefault(1)];
-    }
+    /// <summary>
+    /// The directions named by the last sentence that names any (a bit for each), and by the one before it when that names
+    /// some too. The landmarks stand together at the end; a direction further up is scenery ("a chill wind from the east").
+    /// </summary>
+    private static int[] Ends(string text) =>
+        Split(text).Select(l => Named([l]).FirstOrDefault()).Reverse().SkipWhile(n => n == 0).TakeWhile(n => n != 0).Take(2).ToArray();
 
     /// <summary>The directions each sentence names (a bit for each), for the sentences that name any.</summary>
     private static HashSet<int> Named(IEnumerable<string> sentences)

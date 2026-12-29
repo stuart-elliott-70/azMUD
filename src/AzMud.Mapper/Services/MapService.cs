@@ -993,7 +993,7 @@ public sealed class MapService : IMapService
 
     /// <summary><c>#FINDROOM</c>: the rooms that fit a text best (<see cref="RoomFinder.Rank"/>).</summary>
     public IReadOnlyList<(int RoomId, string Zone, double Likeness, bool Sure)> FindRooms(string description, string exits, int max) =>
-        RoomFinder.Rank(Database, new RoomObservation { Description = description, Exits = ExitParser.Parse(exits[(exits.IndexOf(':') + 1)..]), Source = "Text" }, max)
+        RoomFinder.Rank(Database, new RoomObservation { Description = description, Exits = ExitParser.Parse(exits[(exits.IndexOf(':') + 1)..]), Source = "Text" }, max, Tracker.Texts)
             .Select(r => (r.Room.Id, Database.Zones.Get(r.Room.ZoneId)?.Name ?? "", r.Likeness, r.Sure)).ToList();
 
     /// <summary><c>#MERGE</c>: merges the rooms stacked on <paramref name="roomId"/>'s position into it (see <see cref="MapEditor.MergeRooms"/>).</summary>
@@ -1266,6 +1266,13 @@ public sealed class MapService : IMapService
     {
         get => Preferences.LookCommand is { Length: > 0 } c ? c : "look";
         set => Preferences.LookCommand = value?.Trim() is { Length: > 0 } v ? v : "look";
+    }
+
+    /// <summary><c>#REREAD</c>: sets <see cref="RoomTracker.PendingLook"/>, keeping the move just sent.</summary>
+    public void ExpectDescription()
+    {
+        Tracker.PendingLook = MapLookMode.Description;
+        foreach (var c in Tracker.Captures) c.Reset();
     }
 
     /// <summary><c>#LOOK</c> / <c>#FIND</c>: sets <see cref="RoomTracker.PendingLook"/>.</summary>

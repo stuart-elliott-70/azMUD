@@ -261,6 +261,15 @@ internal static partial class CommandRegistrations
             return Flow.Normal;
         });
 
+        // azMUD's: takes over only the MUD's text for the room (its scenery changed), with Edit map off too.
+        Reg("REREAD", c =>
+        {
+            if (RequireMap(c) is not { } map) return Flow.Normal;
+            c.Engine.SendCommand(c.HasValue(0) ? c.Text(0) : map.LookCommand, c.Frame);
+            map.ExpectDescription();
+            return Flow.Normal;
+        });
+
         Reg("STEP", c =>
         {
             // A map walk paused in a Pause room (or waiting at a maze) goes on; otherwise the slow walk's next step.
@@ -594,6 +603,9 @@ internal static partial class CommandRegistrations
         if (exits < 0) c.Warn("no room description with an exits line found after that text");
         else if (found.Count == 0) c.Echo("No room on the map fits.");
         if (found.Any(f => f.Sure)) foreach (var f in found.Where(f => f.Sure)) c.Echo($"Room {f.RoomId} ({f.Zone}) fits.");
+        else if (found.Count > 0 && found[0].Likeness >= 0.99)
+            c.Echo($"Room {found[0].RoomId} ({found[0].Zone}) fits word for word, but only by its scenery."
+                + (found.Skip(1).Where(f => f.Likeness >= 0.99).Select(f => f.RoomId).ToList() is { Count: > 0 } twins ? $" So does {string.Join(", ", twins)}." : ""));
         else if (found.Count > 0)
         {
             c.Echo($"Only a guess, nothing in the text tells the rooms there apart: {found[0].Zone}");

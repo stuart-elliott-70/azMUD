@@ -26,6 +26,7 @@ internal static partial class CommandTable
         Add(new CommandInfo("CLAUDE", "CLAUDE", [(ParamKind.String, true)], '-') { IsExtension = true });
         Add(new CommandInfo("REMAP", "REMAP", [(ParamKind.String, false)], '-') { IsExtension = true });
         Add(new CommandInfo("FINDROOM", "FINDROOM", [(ParamKind.String, false), (ParamKind.String, true)], '-') { IsExtension = true });
+        Add(new CommandInfo("REREAD", "REREAD", [(ParamKind.String, true)], '-') { IsExtension = true });
         Add(new CommandInfo("COUNTDOWN", "COUNTDOWN", [(ParamKind.String, true), (ParamKind.String, true), (ParamKind.CommandStore, true), (ParamKind.WindowName, true)], '-') { IsExtension = true });
         Add(new CommandInfo("SETTIMER", "SETTIMER", [(ParamKind.String, false), (ParamKind.String, false), (ParamKind.CommandStore, true), (ParamKind.WindowName, true)], '-') { IsExtension = true });
         foreach (var name in new[] { "STARTTIMER", "PAUSETIMER", "STOPTIMER", "RESETTIMER", "DELETETIMER" })

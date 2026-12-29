@@ -457,6 +457,7 @@ public sealed class SessionMapper : IDisposable
         map.Tracker.CurrentRoomChanged += OnRoomChanged;
         map.Tracker.LocationSought += OnLocationSought;
         map.Tracker.RoomReloaded += OnRoomReloaded;
+        map.Tracker.RoomReread += OnRoomReread;
         map.WalkWaitChanged += OnWalkerChanged; // a walk waiting in a Pause room shows as paused
         map.Tracker.RoomCreated += OnRoomCreated;
         _walker = new MapWalker(map.Tracker, _time, _dispatcher.Post);
@@ -633,6 +634,10 @@ public sealed class SessionMapper : IDisposable
         return true;
     }
 
+    /// <summary>#REREAD: scripts hear of it as the event onRoomReread (room number; 1, or 0: the exits were not the map's; 1 when the text was seen there before).</summary>
+    private void OnRoomReread(object? sender, (MapRoom Room, bool Fits, bool Known) e) =>
+        Client?.RaiseEvent("onRoomReread", e.Room.Id.ToString(CultureInfo.InvariantCulture), e.Fits ? "1" : "0", e.Known ? "1" : "0");
+
     private void OnRoomReloaded(object? sender, MapRoom room) => Status($"Room {room.Id} was read again: {room.Name}");
 
     /// <summary>Says what Find Location on MUD found: the marker may not move, and a guess should be known as one.</summary>
@@ -655,6 +660,7 @@ public sealed class SessionMapper : IDisposable
         map.Tracker.CurrentRoomChanged -= OnRoomChanged;
         map.Tracker.LocationSought -= OnLocationSought;
         map.Tracker.RoomReloaded -= OnRoomReloaded;
+        map.Tracker.RoomReread -= OnRoomReread;
         map.WalkWaitChanged -= OnWalkerChanged;
         map.Tracker.RoomCreated -= OnRoomCreated;
         RememberLocation(map, map.CurrentRoomId);

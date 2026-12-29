@@ -784,6 +784,7 @@ public sealed class FakeMap : IMapService
     public List<MapLookMode> Looks { get; } = new();
 
     public void ExpectLook(MapLookMode mode) => Looks.Add(mode);
+    public void ExpectDescription() => Looks.Add(MapLookMode.Description);
 
     public bool? MapLocked { get; set; } = true;
 

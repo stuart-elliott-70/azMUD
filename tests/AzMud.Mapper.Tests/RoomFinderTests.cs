@@ -72,6 +72,22 @@ public sealed class RoomFinderTests
         var r = _map.FindRooms("The grass is tall. A fence bars the wood northwards. To the southeast, a ruined mill rises.", "Exits: " + string.Join(", ", Exits(5)), 3);
         Assert.Equal(5, r[0].RoomId);
         Assert.True(r[0].Sure);
+        // A last sentence without a direction does not hide them.
+        r = _map.FindRooms("The grass is tall. A fence bars the wood northwards. To the southeast, a lake fills the view. Fish swim in it.", "Exits: " + string.Join(", ", Exits(5)), 3);
+        Assert.Equal(5, r[0].RoomId);
+        Assert.True(r[0].Sure);
+    }
+
+    [Fact]
+    public void Scenery_that_many_rooms_have_is_only_a_guess()
+    {
+        foreach (var r in _map.Database.Rooms.Where(r => !r.IsDeleted)) Describe(r.Id, "Sand lies all around. The sun burns.");
+        Describe(5, "Sand lies all around. The sun burns. A cactus stands here.");
+        var exits = "Exits: " + string.Join(", ", Exits(5));
+        Assert.True(_map.FindRooms("Sand lies all around. The sun burns. A cactus stands here.", exits, 3)[0].Sure);
+        var guess = _map.FindRooms("Sand lies all around. The sun burns.", exits, 3);
+        Assert.NotEmpty(guess);
+        Assert.DoesNotContain(guess, g => g.Sure);
     }
 
     [Fact]
@@ -243,6 +259,31 @@ public sealed class RoomFinderTests
         _map.SetCurrentRoom(1);
         Find("Cacti grow here. The heat is unbearable. Sheer drops bar the way to the north and northwest.", Exits(5));
         Assert.Equal(5, _map.CurrentRoomId);
+    }
+
+    [Fact]
+    public void Only_the_landmarks_at_the_end_are_compared_not_the_direction_of_the_wind()
+    {
+        var db = _map.Database;
+        var twins = new[] { 40, 50 }.Select(x => _map.Editor.AddRoom(db.GetRoom(1)!.ZoneId, x * 100, 0, 0)).ToArray();
+        foreach (var t in twins) _map.Editor.AddExit(t.Id, 1, MapDir.West);
+        foreach (var r in db.Rooms.Where(r => !r.IsDeleted)) Describe(r.Id, "A cellar.");
+        Describe(twins[0].Id, "Fields all around. The grass is wet. Dense trees stand to the south. A steep slope rises to the southwest.");
+        Describe(twins[1].Id, "A cold wind blows from the east. The grass is wet. A steep slope rises to the southwest.");
+        var found = _map.FindRooms("Fields lie here, rocky to the south. The grass is wet. The ground climbs to the southwest.", "Exits: " + string.Join(", ", Exits(twins[1].Id)), 4);
+        Assert.Equal((twins[1].Id, true), (found[0].RoomId, found[0].Sure));
+    }
+
+    [Fact]
+    public void A_room_that_has_the_text_now_comes_before_one_that_had_it_once()
+    {
+        var db = _map.Database;
+        var twins = new[] { 40, 50 }.Select(x => _map.Editor.AddRoom(db.GetRoom(1)!.ZoneId, x * 100, 0, 0)).ToArray();
+        foreach (var t in twins) _map.Editor.AddExit(t.Id, 1, MapDir.West);
+        Describe(twins[0].Id, "Dunes lie here. It is hot.");
+        Describe(twins[1].Id, "Cacti grow here. The wind sings.");
+        _map.Tracker.Texts.Add(twins[0].Id, "Cacti grow here. The wind sings.");
+        Assert.Equal([twins[1].Id, twins[0].Id], _map.FindRooms("Cacti grow here. The wind sings.", "Exits: west", 4).Take(2).Select(f => f.RoomId));
     }
 
     [Fact]
