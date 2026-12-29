@@ -284,6 +284,7 @@ Language features (parser and interpreter) are covered by the tests in `tests/Az
 | #GMCP | same as `#SENDGMCP` |
 | #CLAUDE | `#CLAUDE [text]`: the Claude assistant's pane, with an optional message for Claude (azMUD's own) |
 | #REMAP |  |
+| #FINDROOM |  |
 | #COUNTDOWN |  |
 | #SETTIMER |  |
 | #STARTTIMER |  |

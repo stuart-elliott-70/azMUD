@@ -664,6 +664,18 @@ public sealed class FakeMap : IMapService
         return p.Enabled;
     }
 
+    /// <summary>#FINDROOM calls.</summary>
+    public List<(string Description, string Exits)> RoomsSought { get; } = new();
+
+    /// <summary>What #FINDROOM finds.</summary>
+    public List<(int RoomId, string Zone, double Likeness, bool Sure)> RoomsFound { get; } = new();
+
+    public IReadOnlyList<(int RoomId, string Zone, double Likeness, bool Sure)> FindRooms(string description, string exits, int max)
+    {
+        RoomsSought.Add((description, exits));
+        return RoomsFound;
+    }
+
     /// <summary>#REMAP calls.</summary>
     public List<string> RestartedZones { get; } = new();
 

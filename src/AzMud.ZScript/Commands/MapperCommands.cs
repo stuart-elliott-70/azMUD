@@ -166,6 +166,7 @@ internal static partial class CommandRegistrations
             if (RequireMap(c) is { } map && map.RestartZone(c.Text(0).Trim()) < 0) c.Warn($"zone \"{c.Text(0)}\" not found");
             return Flow.Normal;
         });
+        Reg("FINDROOM", FindRoom);
         Reg("MERGE", c =>
         {
             if (RequireMap(c) is { } map) map.MergeRooms(MapperState.For(c.Engine).CurrentRoom(map));
@@ -573,4 +574,34 @@ internal static partial class CommandRegistrations
         var rooms = RoomsAlongPath(c.Engine, map, from, c.Text(0).Trim().TrimStart(c.Profile.Syntax.SpeedwalkChar));
         return Iterate(c, rooms.Select(r => (ZValue)MapperState.Format(map, r)), c.Block(1));
     }
+
+    /// <summary>
+    /// azMUD's #FINDROOM pattern [variable]: finds the room that the MUD described after the last line with the pattern
+    /// (a picture of another place, such as a crystal ball's) by its text and exits, says which rooms fit best, and puts the
+    /// best one's number (0: none) in the variable.
+    /// </summary>
+    private static Flow FindRoom(CommandContext c)
+    {
+        if (RequireMap(c) is not { } map) return Flow.Normal;
+        var pattern = c.Engine.Patterns.CompileZMud(c.Raw(0), caseSensitive: false);
+        var lines = c.Host.RecentLines.Where(l => !l.IsLocal).Select(l => l.Text).ToList();
+        if (c.Line is { } current && (lines.Count == 0 || lines[^1] != current.Line.Text)) lines.Add(current.Line.Text);
+        var start = lines.FindLastIndex(l => pattern.IsMatch(l));
+        var exits = start < 0 ? -1 : lines.FindIndex(start, l => ExitsLine().IsMatch(l));
+        IReadOnlyList<(int RoomId, string Zone, double Likeness, bool Sure)> found =
+            exits < 0 ? [] : map.FindRooms(string.Join('\n', lines.Skip(start).Take(exits - start)), lines[exits], 4);
+        if (c.HasValue(1)) c.Engine.SetVariable(c.Text(1).Trim().TrimStart('@'), ZValue.FromInteger(found.Count > 0 ? found[0].RoomId : 0));
+        if (exits < 0) c.Warn("no room description with an exits line found after that text");
+        else if (found.Count == 0) c.Echo("No room on the map fits.");
+        if (found.Any(f => f.Sure)) foreach (var f in found.Where(f => f.Sure)) c.Echo($"Room {f.RoomId} ({f.Zone}) fits.");
+        else if (found.Count > 0)
+        {
+            c.Echo($"Only a guess, nothing in the text tells the rooms there apart: {found[0].Zone}");
+            c.Echo("Closest rooms: " + string.Join(", ", found.Select(f => f.RoomId)));
+        }
+        return Flow.Normal;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\bexits?\b[^:]*:", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex ExitsLine();
 }

@@ -72,6 +72,7 @@ Setting a flag from [[%roomflags]] replaces the whole string, so read it first i
 | [[#LOOK]], [[#FIND]] | Re-read the current room, or find the room, using the look command |
 | [[#MAKEROOM]] | Creates a room in a direction |
 | `#REMAP zone` | Starts a zone again, for places that are different on every visit: deletes its rooms, makes one empty room, moves you there and turns Edit map on. `#LOOK` then fills the room in |
+| `#FINDROOM pattern [variable]` | Finds a place the MUD shows you a picture of (a crystal ball): takes the description and exits line after the last line with the pattern, lists the rooms that fit best, and puts the best one's number in the variable (0: none), for `#WALK @variable`. You stay where you are |
 | [[#MERGE]] | Merges rooms stacked on the current one |
 | [[#QUEUE]] | Recomputes the queued moves |
 | [[#CONFIG]] (`#CONFIGURE`) | Loads a mapper configuration file |

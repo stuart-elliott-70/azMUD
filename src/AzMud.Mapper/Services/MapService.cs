@@ -991,6 +991,11 @@ public sealed class MapService : IMapService
         return room.Id;
     }
 
+    /// <summary><c>#FINDROOM</c>: the rooms that fit a text best (<see cref="RoomFinder.Rank"/>).</summary>
+    public IReadOnlyList<(int RoomId, string Zone, double Likeness, bool Sure)> FindRooms(string description, string exits, int max) =>
+        RoomFinder.Rank(Database, new RoomObservation { Description = description, Exits = ExitParser.Parse(exits[(exits.IndexOf(':') + 1)..]), Source = "Text" }, max)
+            .Select(r => (r.Room.Id, Database.Zones.Get(r.Room.ZoneId)?.Name ?? "", r.Likeness, r.Sure)).ToList();
+
     /// <summary><c>#MERGE</c>: merges the rooms stacked on <paramref name="roomId"/>'s position into it (see <see cref="MapEditor.MergeRooms"/>).</summary>
     public int MergeRooms(int roomId)
     {

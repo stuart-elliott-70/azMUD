@@ -50,6 +50,31 @@ public sealed class RoomFinderTests
     }
 
     [Fact]
+    public void Ranks_the_rooms_that_fit_a_picture_of_another_place()
+    {
+        Describe(5, Meadow + "A stone bridge crosses the brook to the east.");
+        _map.SetCurrentRoom(1);
+        var exits = "There are some obvious exits : " + string.Join(", ", Exits(5));
+        var r = _map.FindRooms("In the crystal ball you see:\n   This is a grassy meadow. It rains. A stone bridge crosses the brook to the east.", exits, 3);
+        Assert.Equal(5, r[0].RoomId);
+        Assert.True(r[0].Likeness > 0.4);
+        Assert.True(r[0].Sure);
+        Assert.False(_map.FindRooms("This is a grassy meadow. Birds sing in the trees. Bees hum.", exits, 3)[0].Sure);
+        Assert.Equal(1, _map.CurrentRoomId); // the marker stays
+        Assert.Empty(_map.FindRooms("A cave full of bats.", "Exits: up", 3));
+    }
+
+    [Fact]
+    public void Ranks_a_room_whose_landmarks_are_worded_in_another_way()
+    {
+        Describe(5, "The grass is tall. A wood begins to the north. An old dome lies to the southeast.");
+        Describe(2, "The grass is tall. A wood begins to the south. An old dome lies to the southeast.");
+        var r = _map.FindRooms("The grass is tall. A fence bars the wood northwards. To the southeast, a ruined mill rises.", "Exits: " + string.Join(", ", Exits(5)), 3);
+        Assert.Equal(5, r[0].RoomId);
+        Assert.True(r[0].Sure);
+    }
+
+    [Fact]
     public void Of_rooms_that_look_the_same_takes_the_nearest_and_says_how_many()
     {
         foreach (var id in new[] { 2, 5 }) Describe(id, "A dark wood.");

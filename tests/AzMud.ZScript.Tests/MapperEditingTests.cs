@@ -11,6 +11,25 @@ namespace AzMud.ZScript.Tests;
 public sealed class MapperEditingTests : ScriptTestBase
 {
     [Fact]
+    public void FindRoom_looks_for_the_place_shown_after_the_pattern()
+    {
+        var map = CreateMap();
+        foreach (var l in new[] { "In the ball you see:", "An old picture.", "Exits: up", "In the ball you see:", "A dark", "cave.", "Obvious exits : north and up", "A bat is here." })
+            Host.Recent.Add(new AzMud.Core.Text.StyledLine(l));
+        map.RoomsFound.Add((12, "Caves", 0.5, true));
+        Run("#FINDROOM {ball you see} BallRoom");
+        Assert.Equal(("In the ball you see:\nA dark\ncave.", "Obvious exits : north and up"), Assert.Single(map.RoomsSought));
+        Assert.Equal("12", Var("BallRoom"));
+        Assert.Contains(Host.Echoes, e => e.Contains("Room 12 (Caves)"));
+        map.RoomsFound[0] = (12, "Caves", 0.5, false);
+        Run("#FINDROOM {ball you see}");
+        Assert.Contains(Host.Echoes, e => e.StartsWith("Only a guess"));
+        map.RoomsFound.Clear();
+        Run("#FINDROOM {ball you see} BallRoom");
+        Assert.Equal("0", Var("BallRoom"));
+    }
+
+    [Fact]
     public void Remap_starts_a_zone_again()
     {
         var map = CreateMap();

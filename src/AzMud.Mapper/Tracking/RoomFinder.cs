@@ -103,6 +103,49 @@ public static partial class RoomFinder
         return new RoomMatch(fits.Count == 1 ? fits[0] : Nearest(db, fits, nearRoomId), fits.Count);
     }
 
+    /// <summary>
+    /// The rooms that fit a description and its exits, the best first, for a place that is not ours (a room seen in a
+    /// crystal ball): with the same exits, the same named directions and the same last words when there are any, else the
+    /// ones whose text is most alike.
+    /// </summary>
+    /// <returns>
+    /// The rooms, how much of each fits (0 to 1), and whether it is more than a guess: the same exits, and nearly all of the
+    /// text or the same landmark at its end ("... a chasm to the north."). The scenery of open land is dealt out anew all the time.
+    /// </returns>
+    public static List<(MapRoom Room, double Likeness, bool Sure)> Rank(MapDatabase db, RoomObservation seen, int max)
+    {
+        var rooms = new List<Known>();
+        var count = new Dictionary<string, int>();
+        foreach (var r in db.Rooms)
+        {
+            if (r.IsDeleted) continue;
+            var own = Sentences(r.Description);
+            if (own.Count == 0) continue;
+            foreach (var s in own) count[s] = count.GetValueOrDefault(s) + 1;
+            rooms.Add(new Known(r, own, Words(r.Description), db.ExitsFrom(r.Id).Select(ExitKey).ToHashSet(), Named(own)));
+        }
+        var (fit, likeness) = Fit(rooms, count, seen);
+        var exits = seen.Exits?.Select(e => Key(e.Direction)).ToHashSet() ?? [];
+        var exact = Enumerable.Range(0, rooms.Count).Any(i => fit[i] >= 0.9 && likeness[i] >= 0.9);
+        var landmark = Split(seen.Description ?? "").LastOrDefault() is { } last && DirectionWord().IsMatch(last) ? last : null;
+        // The MUD may word a landmark in another way ("a wall to the north", "a rampart northwards"), but not turn it:
+        // the directions of the last two sentences count too.
+        var ends = Ends(seen.Description ?? "");
+        var turned = new int[rooms.Count]; // how many of them are the same, from the last back
+        if (exits.Count > 0 && ends[0] != 0)
+            for (var i = 0; i < rooms.Count; i++)
+                if (likeness[i] > 0.03 && rooms[i].Exits.SetEquals(exits) && Ends(rooms[i].Room.Description) is var own && own[0] == ends[0])
+                {
+                    turned[i] = ends[1] != 0 && own[1] == ends[1] ? 2 : 1;
+                    fit[i] += turned[i] == 2 ? 0.75 : 0.25;
+                }
+        return Enumerable.Range(0, rooms.Count).Where(i => turned[i] == 2 || likeness[i] >= MinLikeness || fit[i] >= 1)
+            .OrderByDescending(i => fit[i]).Take(max).Select(i => (rooms[i].Room, likeness[i], Sure(i))).ToList();
+
+        bool Sure(int i) => exact ? likeness[i] >= 0.9
+            : landmark is not null && (turned[i] == 2 || rooms[i].Exits.SetEquals(exits) && Split(rooms[i].Room.Description).LastOrDefault() == landmark);
+    }
+
     /// <summary>How well each room by itself fits what the MUD showed, and how much of that is the text.</summary>
     private static (double[] Fit, double[] Likeness) Fit(List<Known> rooms, Dictionary<string, int> count, RoomObservation obs)
     {
@@ -157,8 +200,15 @@ public static partial class RoomFinder
     public static string Key(string direction) =>
         MapDirs.TryParse(direction, out var dir) && MapDirs.IsStandard(dir) ? dir.ToString().ToLowerInvariant() : direction.Trim().ToLowerInvariant();
 
-    [GeneratedRegex(@"\b(?:north|south)(?:east|west)?\b|\beast\b|\bwest\b")]
+    [GeneratedRegex(@"\b(?:(?:north|south)(?:east|west)?|east|west)(?=(?:wards?)?\b)")]
     private static partial Regex DirectionWord();
+
+    /// <summary>The directions the last sentence names (a bit for each), and those the one before it does.</summary>
+    private static int[] Ends(string text)
+    {
+        var s = Split(text).TakeLast(2).Reverse().Select(l => Named([l]).FirstOrDefault()).ToArray();
+        return [s.ElementAtOrDefault(0), s.ElementAtOrDefault(1)];
+    }
 
     /// <summary>The directions each sentence names (a bit for each), for the sentences that name any.</summary>
     private static HashSet<int> Named(IEnumerable<string> sentences)

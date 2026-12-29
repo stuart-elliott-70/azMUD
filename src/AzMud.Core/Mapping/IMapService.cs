@@ -307,6 +307,12 @@ public interface IMapService
     /// </summary>
     int RestartZone(string zone) => -1;
 
+    /// <summary>
+    /// <c>#FINDROOM</c>: the rooms that fit a description and its exits line best, the best first, how much of each fits
+    /// (0 to 1) and whether it is more than a guess. The marker does not move.
+    /// </summary>
+    IReadOnlyList<(int RoomId, string Zone, double Likeness, bool Sure)> FindRooms(string description, string exits, int max) => [];
+
     /// <summary><c>#MERGE</c>: merges the rooms stacked on <paramref name="roomId"/>'s position into it. Returns the number merged.</summary>
     int MergeRooms(int roomId) => 0;
 
