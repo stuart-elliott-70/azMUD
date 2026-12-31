@@ -76,6 +76,18 @@ public class ScriptCheckTests
         Assert.Equal("Syntax check: no problems found.", ScriptCheck.StatusLine([]));
     }
 
+    [Fact]
+    public void Text_between_two_quoted_texts_and_button_colours_are_not_reported()
+    {
+        static IEnumerable<ScriptProblem> ZMud(string script) => ScriptCheck.CheckScript(script).Where(x => x.Kind == ScriptProblemKind.ZMud);
+        Assert.Empty(ZMud("#IF (@done<>\"\" and @now<>@done and @after=\"\") {#SHOW done}"));
+        Assert.Empty(ZMud("#IF (%ismember(%concat(@who,\" in \",%zonename),@list)=0 and @skip=\"\") {#SHOW done}"));
+        Assert.Empty(ZMud("#IF (@on=1) {#CALL %btncol(shield,white,green)}"));
+        Assert.Empty(ZMud("#IF (@max=0 OR (@gap<@max)) {#VAR max @gap};#IF (@max>0) {#SHOW done}"));
+        Assert.Contains(ZMud("#ALIAS go {kill <%word(@list,1)>}"), x => x.Message.Contains("immediate expansion of an expression"));
+        Assert.Contains(ZMud("#IF (@a=\"\" and @b=\"the @c\") {#SHOW done}"), x => x.Message.Contains("inside a quoted text"));
+    }
+
     [AvaloniaFact]
     public void Ctrl_K_in_the_package_editor_moves_the_caret_to_the_error()
     {

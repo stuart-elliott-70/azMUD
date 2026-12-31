@@ -685,6 +685,22 @@
                         v:StatusHint.Text="Adds an unexplored exit; pick its direction on the From compass">
                   <PathIcon Data="{StaticResource RoomToolAdd}" />
                 </Button>
+                <Button Classes="tool" x:Name="SetDestinationButton" IsEnabled="{Binding HasSelectedExit}" ToolTip.Tip="Change the destination: type the number of the room this exit leads to"
+                        v:StatusHint.Text="Change Destination: leads the selected exit to a room by its number, in any zone">
+                  <Button.Flyout>
+                    <Flyout Placement="Top">
+                      <StackPanel Width="270" Spacing="8" Margin="4">
+                        <TextBlock Text="Enter the destination ID of this exit:" />
+                        <TextBox x:Name="DestinationBox" Text="{Binding DestinationText}" PlaceholderText="room number" />
+                        <TextBlock Classes="note" Text="{Binding DestinationHint}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="The way back (optional):" />
+                        <TextBox x:Name="DestinationBackBox" Text="{Binding DestinationBack}" PlaceholderText="e.g. up, or enter portal" />
+                        <Button x:Name="DestinationOk" Content="OK" Command="{Binding SetDestinationCommand}" Classes="accent" HorizontalAlignment="Right" MinWidth="70" HorizontalContentAlignment="Center" />
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                  <PathIcon Data="{StaticResource RoomToolNumber}" />
+                </Button>
                 <Button Classes="tool" x:Name="DeleteLinkButton" Command="{Binding DeleteLinkCommand}" ToolTip.Tip="Delete the link"
                         v:StatusHint.Text="Deletes the link (both halves)">
                   <PathIcon Data="{StaticResource RoomToolDelete}" />

@@ -72,6 +72,12 @@ public sealed class MapRenderer
         var settings = s.Settings.ForZone(zone);
         var bg = zone is not null && !zone.Color.IsNone ? MapRenderSettings.ToColor(zone.Color) : settings.Background;
         ctx.FillRectangle(Brush(bg), new Rect(viewport));
+        if (ZoneBackground.Parse(zone?.BackgroundPreview ?? zone?.Background) is { IsEmpty: false } picture)
+        {
+            var area = s.Geometry.Bounds.Inflate(MapZone.DefaultRoomSize);
+            ZoneBackgroundPainter.Draw(ctx, picture, s.Geometry.MapFolder, ToScreen(area, s, viewport),
+                ToScreen(new Point(), s, viewport), viewport);
+        }
 
         var visible = new Rect(ToMap(new Point(0, 0), s, viewport), ToMap(new Point(viewport.Width, viewport.Height), s, viewport));
         var margin = 200 / Math.Max(s.Scale, 0.0001) * 0.1;

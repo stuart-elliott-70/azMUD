@@ -1,3 +1,4 @@
+using AzMud.Mapper.Directions;
 using AzMud.Mapper.Model;
 
 namespace AzMud.Mapper.Editing;
@@ -362,6 +363,54 @@ public sealed class MapEditor
         var zoneLink = Database.Rooms.Get(fromId)?.ZoneId != Database.Rooms.Get(toId)?.ZoneId;
         if (zoneLink) SetProperty(e, nameof(MapExit.Flags), ExitFlags.DrawLink | ExitFlags.ZoneStub);
         return e;
+    }
+
+    /// <summary>
+    /// Leads an exit to another room, in any zone (zMUD's "Change Destination", the <c>#</c> button). The old destination's
+    /// way back stays, as a one-way link. <paramref name="back"/> is the way back from the new destination (a direction or
+    /// a command such as <c>enter portal</c>); empty: an unpaired exit that already leads back is used, else the link is
+    /// one-way. One undo step.
+    /// </summary>
+    public MapExit? SetDestination(int exitId, int toId, string back = "", DirectionTable? directions = null)
+    {
+        if (Database.Exits.Get(exitId) is not { } exit || Database.GetRoom(toId) is not { } to || Database.GetRoom(exit.FromId) is not { } from) return null;
+        back = back.Trim();
+        using var g = Group("Change destination");
+        if (exit.ToId != toId || exit.IsStub)
+        {
+            if (Database.Exits.Get(exit.ReverseId) is { } old && old.Id != exit.Id && old.ReverseId == exit.Id) SetProperty(old, nameof(MapExit.ReverseId), -1);
+            var meta = exit.MetaId;
+            if (meta > 0)
+            {
+                SetProperty(exit, nameof(MapExit.MetaId), -1); // the bends were those of the way to the old room
+                RemoveUnreferencedMetas([meta]);
+            }
+            SetProperty(exit, nameof(MapExit.ReverseId), -1);
+            SetProperty(exit, nameof(MapExit.ToId), toId);
+            SetProperty(exit, nameof(MapExit.ArrivalDirection), MapDir.None);
+            SetProperty(exit, nameof(MapExit.Tested), true);
+        }
+        ExitFlags Zoned(ExitFlags f) => from.ZoneId != to.ZoneId ? f | ExitFlags.ZoneStub : f & ~ExitFlags.ZoneStub;
+        SetProperty(exit, nameof(MapExit.Flags), Zoned(exit.Flags));
+        if (toId == exit.FromId) return exit;
+
+        var dir = MapDir.Other;
+        var command = back;
+        if (back.Length > 0 && (directions ?? DirectionTable.English).TryGetDirection(back, out var known) && known.IsStandard()) (dir, command) = (known, "");
+        var leadsBack = Database.ExitsFrom(toId).Where(e => e.ToId == exit.FromId && !e.IsStub && (e.ReverseId < 0 || e.ReverseId == exit.Id));
+        var half = back.Length == 0 ? leadsBack.FirstOrDefault()
+            : leadsBack.FirstOrDefault(e => command.Length > 0 ? e.Command.Equals(command, StringComparison.OrdinalIgnoreCase) : e.Direction == dir)
+              ?? ReuseStub(toId, dir, command) ?? CreateExitRecord(toId, toId, dir, MapDir.None, command, tested: true);
+        if (half is null) return exit;
+        if (Database.Exits.Get(exit.ReverseId) is { } other && other.Id != half.Id) SetProperty(other, nameof(MapExit.ReverseId), -1);
+        SetProperty(half, nameof(MapExit.ToId), exit.FromId);
+        SetProperty(half, nameof(MapExit.ArrivalDirection), exit.Direction);
+        SetProperty(half, nameof(MapExit.ReverseId), exit.Id);
+        SetProperty(half, nameof(MapExit.Tested), true);
+        SetProperty(half, nameof(MapExit.Flags), Zoned(half.Flags));
+        SetProperty(exit, nameof(MapExit.ReverseId), half.Id);
+        SetProperty(exit, nameof(MapExit.ArrivalDirection), half.Direction);
+        return exit;
     }
 
     /// <summary>Deletes a link half, and (when <paramref name="bothHalves"/>) its reverse half.</summary>

@@ -188,6 +188,9 @@ public sealed class ZoneGeometry
 
     public RoomVisual? GetRoom(int roomId) => _byRoom.GetValueOrDefault(roomId);
 
+    /// <summary>The map file's folder (pictures are looked up there).</summary>
+    public string? MapFolder { get; private init; }
+
     /// <summary>Bounds of all levels.</summary>
     public Rect Bounds { get; private set; }
 
@@ -195,7 +198,7 @@ public sealed class ZoneGeometry
     public static ZoneGeometry Build(MapDatabase db, int zoneId, MapRenderSettings settings)
     {
         var zone = db.Zones.Get(zoneId);
-        var g = new ZoneGeometry(zone, zoneId, db.ZoneRevision(zoneId));
+        var g = new ZoneGeometry(zone, zoneId, db.ZoneRevision(zoneId)) { MapFolder = db.FilePath is { Length: > 0 } file ? Path.GetDirectoryName(Path.GetFullPath(file)) : null };
         var roomW = zone?.RoomWidth ?? MapZone.DefaultRoomSize;
         var roomH = zone?.RoomHeight ?? MapZone.DefaultRoomSize;
         var defaultStyle = db.Styles.Get(0);

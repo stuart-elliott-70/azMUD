@@ -193,7 +193,7 @@ public sealed partial class MoveRoomsViewModel : ViewModelBase
 }
 
 /// <summary>
-/// Zone Properties: name, parent zone, background colour and grid (spacing and colour). <see cref="Apply"/> writes them
+/// Zone Properties: name, parent zone, background colour, picture and grid (spacing and colour). <see cref="Apply"/> writes them
 /// through the map editor as one undo step.
 /// </summary>
 public sealed partial class ZonePropertiesViewModel : ViewModelBase
@@ -206,6 +206,11 @@ public sealed partial class ZonePropertiesViewModel : ViewModelBase
         Zone = zone;
         Name = zone.Name;
         BackgroundText = zone.Color.ToHex() ?? "";
+        var picture = ZoneBackground.Parse(zone.Background);
+        ImagePath = picture.File;
+        ImageStrength = picture.IsEmpty ? ZoneBackground.NewStrength : picture.Strength;
+        ImageLayout = ImageLayouts[picture.Fit ? 1 : 0];
+        _loaded = true;
         GridX = zone.GridXInc > 0 ? zone.GridXInc : MapZone.DefaultRoomSize;
         GridY = zone.GridYInc > 0 ? zone.GridYInc : MapZone.DefaultRoomSize;
         GridColorText = zone.GridColor.Value is 0 || zone.GridColor.IsNone ? "" : zone.GridColor.ToHex() ?? "";
@@ -230,6 +235,70 @@ public sealed partial class ZonePropertiesViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BackgroundPreview))]
     public partial string BackgroundText { get; set; }
+
+    private readonly bool _loaded;
+
+    /// <summary>The picture behind the map: a full path, or a file in the map's folder.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImage))]
+    public partial string ImagePath { get; set; }
+
+    /// <summary>How strongly the picture is drawn, in percent.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ImageStrengthText))]
+    public partial double ImageStrength { get; set; }
+
+    public static IReadOnlyList<string> ImageLayouts { get; } = ["Repeated as tiles", "One picture behind the whole zone"];
+
+    [ObservableProperty] public partial string ImageLayout { get; set; }
+
+    public bool HasImage => ImagePath.Trim().Length > 0;
+
+    public string ImageStrengthText => $"{ImageStrength:0}%";
+
+    /// <summary>Asks for an image file (the view's file picker).</summary>
+    public Func<Task<string?>>? PickImage { get; set; }
+
+    /// <summary>The picture chosen so far is shown on the map (<see cref="MapZone.BackgroundPreview"/>).</summary>
+    public event Action? PreviewChanged;
+
+    private ZoneBackground Picture
+    {
+        get
+        {
+            var path = ImagePath.Trim().Trim('"').Trim();
+            // A picture beside the map is stored by its name: the two can be moved or shared together.
+            if (path.Length > 0 && MapFolder is { } folder && Path.IsPathFullyQualified(path) &&
+                string.Equals(Path.GetDirectoryName(path), folder, StringComparison.OrdinalIgnoreCase)) path = Path.GetFileName(path);
+            return new ZoneBackground(path, (int)Math.Round(ImageStrength), ImageLayout == ImageLayouts[1]);
+        }
+    }
+
+    private string? MapFolder => _map.Database.FilePath is { Length: > 0 } file ? Path.GetDirectoryName(Path.GetFullPath(file)) : null;
+
+    [RelayCommand]
+    private async Task BrowseImage()
+    {
+        if (PickImage is not null && await PickImage() is { } file) ImagePath = file;
+    }
+
+    [RelayCommand]
+    private void ClearImage() => ImagePath = "";
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (!_loaded || e.PropertyName is not (nameof(ImagePath) or nameof(ImageStrength) or nameof(ImageLayout))) return;
+        Zone.PreviewBackground(Picture.ToString());
+        PreviewChanged?.Invoke();
+    }
+
+    /// <summary>The window closed: the map shows what is stored.</summary>
+    public void EndPreview()
+    {
+        Zone.PreviewBackground(null);
+        PreviewChanged?.Invoke();
+    }
 
     [ObservableProperty] public partial decimal? GridX { get; set; }
     [ObservableProperty] public partial decimal? GridY { get; set; }
@@ -267,6 +336,21 @@ public sealed partial class ZonePropertiesViewModel : ViewModelBase
             Error = "Unknown colour: use #RRGGBB, a colour name or leave it empty.";
             return false;
         }
+        var picture = Picture;
+        // Only a picture chosen now is checked: a file that has gone since must not keep the other fields from being changed.
+        if (!picture.IsEmpty && picture.File != ZoneBackground.Parse(Zone.Background).File)
+        {
+            if (picture.File.Contains('|') || !ZoneBackground.Extensions.Contains(Path.GetExtension(picture.File).ToLowerInvariant()))
+            {
+                Error = "The picture must be a PNG, JPG, BMP, GIF or WebP file.";
+                return false;
+            }
+            if (!File.Exists(picture.FullPath(MapFolder)))
+            {
+                Error = "The picture was not found: choose a file, or clear it.";
+                return false;
+            }
+        }
         var gx = (int)Math.Clamp(GridX ?? MapZone.DefaultRoomSize, 10, 10_000);
         var gy = (int)Math.Clamp(GridY ?? MapZone.DefaultRoomSize, 10, 10_000);
         var editor = _map.Editor;
@@ -274,6 +358,8 @@ public sealed partial class ZonePropertiesViewModel : ViewModelBase
         {
             editor.SetProperty(Zone, nameof(MapZone.Name), Name.Trim());
             if (Zone.Color.Value != background.Value && !(Zone.Color.IsNone && background.IsNone)) editor.SetProperty(Zone, nameof(MapZone.Color), background);
+            if (picture != ZoneBackground.Parse(Zone.Background) && !(picture.IsEmpty && Zone.Background.Length == 0))
+                editor.SetProperty(Zone, nameof(MapZone.Background), picture.ToString());
             editor.SetProperty(Zone, nameof(MapZone.GridXInc), gx);
             editor.SetProperty(Zone, nameof(MapZone.GridYInc), gy);
             var gridValue = grid.IsNone ? new CmudColor(0) : grid;

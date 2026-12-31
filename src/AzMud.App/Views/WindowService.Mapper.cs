@@ -19,6 +19,15 @@ public sealed partial class WindowService : IMapperDialogs
     {
         var dialog = new ZonePropertiesWindow { DataContext = zone };
         zone.CloseRequested += accepted => dialog.Close(accepted);
+        zone.PickImage = async () =>
+        {
+            var files = await dialog.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = "Picture behind the map",
+                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Pictures") { Patterns = AzMud.Mapper.Model.ZoneBackground.Extensions.Select(e => "*" + e).ToList() }],
+            });
+            return files.Count > 0 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
+        };
         return await dialog.ShowDialog<bool>(MapperOwner());
     }
 

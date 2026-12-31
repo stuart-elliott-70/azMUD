@@ -36,10 +36,15 @@ This is a fork of [peter-dolkens/azMUD](https://github.com/peter-dolkens/azMUD).
     description and exits. It says when it is only a guess.
   - `#REREAD [command]` takes over the text of the room you walk into, with Edit map off too, for places whose scenery
     changes. Every text seen is kept next to the map, and `#FINDROOM` compares with all of them.
+  - A picture behind a zone, in Zone Properties: tiled or as one picture, with a slider for its strength and a live
+    preview.
+  - The # button in Room Properties › Exits sets an exit's destination by room number, in any zone, with a way back if
+    wanted.
 - **Countdown timers**: a Timers window with an editor, a toolbar button, `#COUNTDOWN` and `%countdown`. A timer runs for
   a length of time or until a time of day (`5:30pm`). See the [Timers guide](pages/docs/guides/timers.md).
 - **zMUD import**: zMUD 7 maps (`.mdb`) are converted to `.dbm`, and `.mud` settings files keep more of their triggers,
   buttons, gauges and status lines.
+- **Syntax and Compatibility Report**: no more false alarms for text between quotes, comparisons and button colours.
 - **Windows and editing**
   - Button bars and the status strip are as high as their rows.
   - The main window opens maximised on the primary monitor.

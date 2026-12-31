@@ -289,7 +289,7 @@ CREATE TABLE ZoneTbl ([ZoneId] INTEGER PRIMARY KEY,[Name] VARCHAR(80),[ZoneFile]
 | `XScale`,`YScale`,`Multiplier`,`Divisor`,`Res` | Two populations: 64 zones with `XScale=YScale=1, Multiplier=100, Res=0` (created 2004 to 2006), and 194 with `0,0,1,2`. A zoom setting (percent) and grid resolution. They do not affect stored coordinates, which already share the 240 grid in both populations. | UNVERIFIED |
 | `DefSize`,`DefSizeY` | Default room box size (120) | VERIFIED |
 | `GridXInc`,`GridYInc`,`GridXOff`,`GridYOff`,`GridCol` | Background grid spacing, offset and colour | VERIFIED by name |
-| `Background` | Background image file (empty) | |
+| `Background` | Background image file (empty in the samples). azMUD writes `file`, or `file\|strength\|fit` when the picture is not full strength or not tiled | INFERRED from the name |
 | `Color` | Zone background colour | |
 | `Flags` | 0 | UNVERIFIED |
 | `Parent` | **Zone tree**: parent `ZoneId`, `-1` = top level (help: "drag and drop zones into other zone in this list to make a collapsible tree"). All -1 here. | VERIFIED meaning |

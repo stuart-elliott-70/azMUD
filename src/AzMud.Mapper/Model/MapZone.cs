@@ -42,7 +42,13 @@ public sealed class MapZone : MapRecord
     public int MaxY { get => _maxY; set => Set(ref _maxY, value); }
     public int MaxZ { get => _maxZ; set => Set(ref _maxZ, value); }
 
-    /// <summary>Background image file (<c>Background</c>).</summary>
+    /// <summary>The picture shown while Zone Properties is open (not stored): what <see cref="Background"/> would be.</summary>
+    public string? BackgroundPreview { get; private set; }
+
+    /// <summary>Shows a picture behind the zone without storing it; null goes back to the stored one.</summary>
+    public void PreviewBackground(string? background) => BackgroundPreview = background;
+
+    /// <summary>Background image file (<c>Background</c>; see <see cref="ZoneBackground"/>).</summary>
     public string Background { get => _background; set => Set(ref _background, value ?? ""); }
 
     public int XScale { get => _xScale; set => Set(ref _xScale, value); }

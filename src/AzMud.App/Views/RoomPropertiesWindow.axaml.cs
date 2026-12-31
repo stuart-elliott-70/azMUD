@@ -31,6 +31,25 @@ public partial class RoomPropertiesWindow : Window
             e.Handled = true;
         };
         PointerExited += (_, _) => ShowHint(null);
+        if (SetDestinationButton.Flyout is Flyout flyout)
+        {
+            flyout.Opening += (_, _) => ViewModel?.BeginSetDestination();
+            flyout.Opened += (_, _) =>
+            {
+                DestinationBox.Focus();
+                DestinationBox.SelectAll();
+            };
+            DestinationOk.Click += (_, _) => flyout.Hide();
+            void Enter(object? sender, KeyEventArgs e)
+            {
+                if (e.Key != Key.Enter || ViewModel is not { } vm || !vm.SetDestinationCommand.CanExecute(null)) return;
+                vm.SetDestinationCommand.Execute(null);
+                flyout.Hide();
+                e.Handled = true;
+            }
+            DestinationBox.KeyDown += Enter;
+            DestinationBackBox.KeyDown += Enter;
+        }
     }
 
     private RoomPropertiesViewModel? ViewModel => DataContext as RoomPropertiesViewModel;

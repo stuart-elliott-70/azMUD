@@ -504,9 +504,9 @@ public sealed class MoveFailureDetector
         @"^You (?:[\w ]+ and )?bump into (?:a|an|the) (?:\w+ )?(?:hedge|wall|rock|door|gate|tree|bush|fence|ice)\b",
         @"^The (?:\w+ )?walls? resists? your push",
         @"\bimpossible to proceed in that direction",
-        @"^There is no way through ",
+        @"^There is no way through\b",
         @"\bthe wall hasn.t moved\b",
-        @"^You hover your foot over ",
+        @"^You hover your foot over\b",
         @"^(?:The|A|An) .+ blocks you(?:r (?:way|path))?[.!]?$",
         @"\bfearsome in that direction",
     ];

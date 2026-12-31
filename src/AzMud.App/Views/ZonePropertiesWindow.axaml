@@ -4,12 +4,12 @@
         x:Class="AzMud.App.Views.ZonePropertiesWindow"
         x:DataType="vm:ZonePropertiesViewModel"
         Title="{Binding Title}"
-        Width="440" SizeToContent="Height" CanResize="False"
+        Width="500" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner">
   <!-- cMUD's zone properties: name, parent (zone tree), background colour and grid. One undo step. -->
   <StackPanel Margin="20" Spacing="12">
     <TextBlock Classes="detail" Text="{Binding Summary}" />
-    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
       <TextBlock Classes="fieldLabel" Text="Name" />
       <TextBox Grid.Column="1" x:Name="NameBox" Text="{Binding Name}" />
 
@@ -30,15 +30,32 @@
         <TextBlock Classes="detail" Text="drawn in cMUD colours" VerticalAlignment="Center" />
       </StackPanel>
 
-      <TextBlock Grid.Row="3" Classes="fieldLabel" Text="Grid spacing" />
-      <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+      <TextBlock Grid.Row="3" Classes="fieldLabel" Text="Picture" VerticalAlignment="Top" Margin="0,7,0,0" />
+      <StackPanel Grid.Row="3" Grid.Column="1" Spacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+          <TextBox x:Name="ImageBox" Text="{Binding ImagePath}" PlaceholderText="none" />
+          <Button Grid.Column="1" Content="Browse…" Command="{Binding BrowseImageCommand}" />
+          <Button Grid.Column="2" Content="Clear" Command="{Binding ClearImageCommand}" IsEnabled="{Binding HasImage}" />
+        </Grid>
+        <StackPanel Spacing="8" IsVisible="{Binding HasImage}">
+          <ComboBox ItemsSource="{x:Static vm:ZonePropertiesViewModel.ImageLayouts}" SelectedItem="{Binding ImageLayout}" MinWidth="240" />
+          <Grid ColumnDefinitions="Auto,*,44" ColumnSpacing="10" ToolTip.Tip="How strongly the picture is drawn: the map shows it as you move the slider">
+            <TextBlock Text="Faint" Classes="detail" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" x:Name="ImageStrengthSlider" Minimum="5" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding ImageStrength}" />
+            <TextBlock Grid.Column="2" Text="{Binding ImageStrengthText}" VerticalAlignment="Center" />
+          </Grid>
+        </StackPanel>
+      </StackPanel>
+
+      <TextBlock Grid.Row="4" Classes="fieldLabel" Text="Grid spacing" />
+      <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="8">
         <NumericUpDown Value="{Binding GridX}" Minimum="10" Maximum="10000" Increment="10" FormatString="0" Width="120" ToolTip.Tip="Horizontal grid spacing (map units; rooms are 120)" />
         <TextBlock Text="×" VerticalAlignment="Center" />
         <NumericUpDown Value="{Binding GridY}" Minimum="10" Maximum="10000" Increment="10" FormatString="0" Width="120" ToolTip.Tip="Vertical grid spacing" />
       </StackPanel>
 
-      <TextBlock Grid.Row="4" Classes="fieldLabel" Text="Grid colour" />
-      <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding GridColorText}" Width="140" HorizontalAlignment="Left" PlaceholderText="theme / default" />
+      <TextBlock Grid.Row="5" Classes="fieldLabel" Text="Grid colour" />
+      <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding GridColorText}" Width="140" HorizontalAlignment="Left" PlaceholderText="theme / default" />
     </Grid>
     <TextBlock Text="{Binding Error}" Foreground="#D9534F" TextWrapping="Wrap"
                IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />

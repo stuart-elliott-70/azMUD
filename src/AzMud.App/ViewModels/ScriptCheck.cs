@@ -144,7 +144,11 @@ public static class ScriptCheck
             problems.Add(new ScriptProblem(setting, field, d.Severity == DiagnosticSeverity.Error ? ScriptProblemKind.Error : ScriptProblemKind.Warning,
                 d.Message, d.Line, d.Column, d.Offset));
         foreach (var message in ZMudSourceDetector.DetectScript(script, inputTrigger).Evidence)
+        {
+            // Nothing in a script tells whether its colours are in zMUD's order; imports swap them, so what is here is right.
+            if (message.StartsWith("%btncol", StringComparison.Ordinal)) continue;
             problems.Add(new ScriptProblem(setting, field, ScriptProblemKind.ZMud, message));
+        }
     }
 
     private static void AddPattern(List<ScriptProblem> problems, SettingItem setting, string field, TriggerConditionType type, string pattern,

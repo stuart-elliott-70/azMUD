@@ -697,6 +697,133 @@ public class MapperEditingTests
         room.Close();
     }
 
+    [AvaloniaFact]
+    public async Task ExitDestination_ByRoomNumber_InAnotherZone_WithAWayBack()
+    {
+        using var f = new Fixture();
+        await Ui.WaitUntil(() => f.Mapper.HasMap, what: "map opened");
+        var map = f.Mapper.Map!;
+        f.Mapper.EditMode = true;
+        var from = f.Room(1004);
+        var zone = map.Editor.AddZone("Elsewhere");
+        var far = map.Editor.AddRoom(zone.Id, 0, 0, 0);
+        far.Name = "A quiet glade";
+        var vm = new RoomPropertiesViewModel(map, from) { SelectedPageIndex = 1 };
+        var window = new RoomPropertiesWindow { DataContext = vm };
+        window.Show();
+        Ui.Drain();
+        vm.AddLinkCommand.Execute(null);
+        var id = vm.SelectedExit!.Exit!.Id;
+        vm.BeginSetDestination();
+        Assert.Equal("", vm.DestinationText);
+        vm.DestinationText = "999999";
+        Assert.False(vm.SetDestinationCommand.CanExecute(null));
+        vm.DestinationText = far.Id.ToString();
+        vm.DestinationBack = "enter portal";
+        Assert.Equal("Elsewhere: A quiet glade", vm.DestinationHint);
+        var button = window.FindControl<Avalonia.Controls.Button>("SetDestinationButton")!;
+        button.Flyout!.ShowAt(button);
+        Ui.Drain();
+        Assert.Equal("", vm.DestinationText); // opening it shows where the exit leads now: nowhere yet
+        vm.DestinationText = far.Id.ToString();
+        vm.DestinationBack = "enter portal";
+        Ui.Drain();
+        using (var frame = window.CaptureRenderedFrame()!) MapperRenderTests.Save(frame, "room-destination.png");
+        vm.SetDestinationCommand.Execute(null);
+        var exit = map.Database.Exits.Get(id)!;
+        var back = Assert.Single(map.Database.ExitsFrom(far.Id));
+        Assert.Equal((far.Id, back.Id, MapDir.Other, true), (exit.ToId, exit.ReverseId, exit.ArrivalDirection, exit.Tested));
+        Assert.Equal((from.Id, "enter portal", MapDir.Other, id), (back.ToId, back.Command, back.Direction, back.ReverseId));
+        Assert.Equal(id, vm.SelectedExit!.Exit!.Id);
+        Assert.Contains("A quiet glade", vm.ToText);
+        vm.BeginSetDestination();
+        Assert.Equal((far.Id.ToString(), "enter portal"), (vm.DestinationText, vm.DestinationBack));
+        // To another room: the way back from the first stays, one-way; "up" is a direction.
+        vm.DestinationText = "1005";
+        vm.DestinationBack = "up";
+        vm.SetDestinationCommand.Execute(null);
+        Assert.Equal(-1, back.ReverseId);
+        Assert.Equal((f.Room(1005).Id, MapDir.Up), (exit.ToId, exit.ArrivalDirection));
+        map.Editor.Undo();
+        Assert.Equal((far.Id, back.Id, id), (exit.ToId, exit.ReverseId, back.ReverseId));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ZonePicture_IsDrawnBehindTheRooms_AsStronglyAsChosen()
+    {
+        using var f = new Fixture();
+        await Ui.WaitUntil(() => f.Mapper.HasMap, what: "map opened");
+        var zone = f.Mapper.View.Zone!;
+        var file = Path.Combine(Path.GetTempPath(), $"azmud-{Guid.NewGuid():N}.png");
+        using (var tile = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize(64, 64)))
+        {
+            using (var ctx = tile.CreateDrawingContext())
+            {
+                ctx.FillRectangle(Avalonia.Media.Brushes.Red, new Avalonia.Rect(0, 0, 64, 64));
+                ctx.FillRectangle(Avalonia.Media.Brushes.Yellow, new Avalonia.Rect(0, 0, 32, 32));
+            }
+            tile.Save(file, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        }
+        try
+        {
+            var (window, _) = await f.OpenAsync(1004);
+            f.Mapper.EditMode = true;
+            byte[] Corner(string name)
+            {
+                f.Mapper.View.Invalidate();
+                Ui.Drain();
+                using var frame = window.CaptureRenderedFrame()!;
+                MapperRenderTests.Save(frame, name);
+                using var pixels = frame.Lock();
+                var at = At(window, window.Panel, -window.Panel.MapView.Bounds.Width / 2 + 20, 100);
+                var bytes = new byte[4];
+                System.Runtime.InteropServices.Marshal.Copy(pixels.Address + (int)at.Y * pixels.RowBytes + (int)at.X * 4, bytes, 0, 4);
+                return bytes;
+            }
+            var plain = Corner("zone-picture-none.png");
+            var vm = new ZonePropertiesViewModel(f.Mapper.Map!, zone);
+            Assert.False(vm.HasImage);
+            var previews = 0;
+            vm.PreviewChanged += () => previews++;
+            vm.ImagePath = "\"" + file + "\"";
+            Assert.Equal(1, previews);
+            Assert.EndsWith("|35", zone.BackgroundPreview);
+            Assert.Equal("", zone.Background);
+            Assert.NotEqual(plain, Corner("zone-picture-35.png"));
+            vm.ImageStrength = 100;
+            Assert.True(vm.Apply(), vm.Error);
+            vm.EndPreview();
+            Assert.Equal(file, zone.Background);
+            Corner("zone-picture-100.png");
+            vm.ImageLayout = ZonePropertiesViewModel.ImageLayouts[1];
+            vm.ImageStrength = 50;
+            Assert.True(vm.Apply(), vm.Error);
+            vm.EndPreview();
+            Assert.Equal(file + "|50|fit", zone.Background);
+            Corner("zone-picture-fit.png");
+            var dialog = new ZonePropertiesWindow { DataContext = new ZonePropertiesViewModel(f.Mapper.Map!, zone) };
+            dialog.Show();
+            Ui.Drain();
+            using (var frame = dialog.CaptureRenderedFrame()!) MapperRenderTests.Save(frame, "zone-picture-dialog.png");
+            dialog.Close();
+            window.Close();
+            // The file has gone: nothing is drawn, and the zone can still be renamed.
+            File.Delete(file);
+            var later = new ZonePropertiesViewModel(f.Mapper.Map!, zone) { Name = "Renamed" };
+            Assert.True(later.Apply(), later.Error);
+            later.ImagePath = "missing.png";
+            Assert.False(later.Apply());
+            later.ClearImageCommand.Execute(null);
+            Assert.True(later.Apply(), later.Error);
+            Assert.Equal("", zone.Background);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     private sealed class BindingErrorSink : ILogSink
     {
         public List<string> Errors { get; } = [];

@@ -110,7 +110,8 @@ internal sealed partial class ZMudScriptConverter(Action<CompatibilityIssueKind,
     [GeneratedRegex(@"<%(\d{1,2})>")]
     private static partial Regex ImmediateParameter();
 
-    [GeneratedRegex(@"<[@%][^<>\s]*[^<>]*>")]
+    // Not a comparison: @a<@b) {...@c>1 has a value right before the < or a brace on the way.
+    [GeneratedRegex(@"(?<![\w)""])<[@%][^<>{};]*>")]
     private static partial Regex ImmediateOther();
 
     [GeneratedRegex(@"^@([A-Za-z_][A-Za-z0-9_./]*)(\s*)=(?!=)")]
@@ -134,8 +135,18 @@ internal sealed partial class ZMudScriptConverter(Action<CompatibilityIssueKind,
     [GeneratedRegex(@"""(%\d{1,2}|@[A-Za-z_][A-Za-z0-9_]*)""")]
     private static partial Regex QuotedReference();
 
-    [GeneratedRegex(@"""[^""]*(?:%\d|@[A-Za-z_])[^""]*""")]
-    private static partial Regex QuotedExpansion();
+    [GeneratedRegex(@"""([^""]*)""")]
+    private static partial Regex QuotedText();
+
+    [GeneratedRegex(@"%\d|@[A-Za-z_]")]
+    private static partial Regex Expansion();
+
+    /// <summary>
+    /// Whether a quoted text holds %1 or @var. The texts are taken from the left, so what stands between two of them
+    /// (<c>@a="" and @b=""</c>) is not mistaken for one.
+    /// </summary>
+    private static bool HasQuotedExpansion(string expr) =>
+        QuotedText().Matches(expr).Any(m => Expansion().IsMatch(m.Groups[1].Value));
 
     private string ConvertStatement(string statement, bool inputTrigger)
     {
@@ -364,7 +375,7 @@ internal sealed partial class ZMudScriptConverter(Action<CompatibilityIssueKind,
             expr = QuotedReference().Replace(expr, "$1");
             Report(CompatibilityIssueKind.Converted, "\"%1\" and \"@var\" in expressions changed to %1 and @var: cMUD expands nothing inside quotes.");
         }
-        if (QuotedExpansion().IsMatch(expr))
+        if (HasQuotedExpansion(expr))
             Report(CompatibilityIssueKind.Warning, "an expression has %1 or @var inside a quoted text: zMUD expanded it, cMUD does not. Use %concat(\"text\",@var).");
         var sb = new StringBuilder(expr.Length + 4);
         var braces = 0;

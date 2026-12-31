@@ -333,7 +333,7 @@ public sealed partial class RoomPropertiesViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedExit), nameof(FromText), nameof(ToText))]
-    [NotifyCanExecuteChangedFor(nameof(GoToLinkedRoomCommand), nameof(DeleteLinkCommand))]
+    [NotifyCanExecuteChangedFor(nameof(GoToLinkedRoomCommand), nameof(DeleteLinkCommand), nameof(SetDestinationCommand))]
     public partial RoomExitItem? SelectedExit { get; set; }
 
     public bool HasSelectedExit => SelectedExit is not null;
@@ -357,6 +357,55 @@ public sealed partial class RoomPropertiesViewModel : ViewModelBase
     }
 
     private bool CanGoToLinkedRoom() => SelectedExit?.Destination is { } to && to.Id != Room.Id;
+
+    /// <summary>The room number typed for the selected link (zMUD's Change Destination, the <c>#</c> button).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DestinationHint))]
+    [NotifyCanExecuteChangedFor(nameof(SetDestinationCommand))]
+    public partial string DestinationText { get; set; } = "";
+
+    /// <summary>How to come back from there: a direction, a command such as <c>enter portal</c>, or empty (one-way).</summary>
+    [ObservableProperty] public partial string DestinationBack { get; set; } = "";
+
+    /// <summary>The room of <see cref="DestinationText"/>: its id, or else the MUD's number.</summary>
+    private MapRoom? DestinationRoom =>
+        int.TryParse(DestinationText.Trim().TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            ? _map.Database.GetRoom(id) is { IsDeleted: false } room ? room : _map.Database.RoomsByVnum(id).FirstOrDefault(r => !r.IsDeleted)
+            : null;
+
+    /// <summary>The zone and name of the room typed, or what is wrong.</summary>
+    public string DestinationHint => DestinationText.Trim().Length == 0 ? "The number of any room, in any zone."
+        : DestinationRoom is { } room ? $"{_map.Database.Zones.Get(room.ZoneId)?.Name}: {room.Name}"
+        : "There is no room with this number.";
+
+    /// <summary>The <c>#</c> button was pressed: the fields show where the link leads now.</summary>
+    public void BeginSetDestination()
+    {
+        Commit();
+        var to = SelectedExit?.Destination is { } d && d.Id != Room.Id ? d : null;
+        DestinationText = to?.Id.ToString(CultureInfo.InvariantCulture) ?? "";
+        var back = to is null ? null : _map.Database.ExitsFrom(to.Id).FirstOrDefault(e => SelectedExit?.Exit is { } x && e.Id == x.ReverseId);
+        DestinationBack = back is null ? "" : back.Command.Length > 0 ? back.Command : _map.Directions.LongCommandFor(back.Direction);
+    }
+
+    /// <summary>Leads the selected link to the room typed (written at once, one undo step).</summary>
+    [RelayCommand(CanExecute = nameof(CanSetDestination))]
+    private void SetDestination()
+    {
+        if (!Commit() || SelectedExit?.Exit is not { } exit || DestinationRoom is not { } to) return;
+        if (!CanEdit)
+        {
+            Error = AzMud.Mapper.Editing.MapLockedException.DefaultMessage;
+            return;
+        }
+        _map.Editor.SetDestination(exit.Id, to.Id, DestinationBack, _map.Directions);
+        LoadExits(sameRoom: true);
+        SelectedExit = Exits.FirstOrDefault(x => x.Exit?.Id == exit.Id) ?? SelectedExit;
+        OnPropertyChanged(nameof(ToText));
+        GoToLinkedRoomCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanSetDestination() => HasSelectedExit && DestinationRoom is not null;
 
     /// <summary>Adds an unexplored exit (written at once) in the first direction the room has no link in.</summary>
     [RelayCommand]

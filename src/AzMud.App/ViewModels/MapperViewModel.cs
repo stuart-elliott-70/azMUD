@@ -1056,7 +1056,15 @@ public sealed partial class MapperViewModel : ViewModelBase
             return false;
         }
         var vm = new ZonePropertiesViewModel(_map, zone);
-        if (!await Dialogs.ShowZonePropertiesAsync(vm)) return false;
+        vm.PreviewChanged += View.Invalidate;
+        try
+        {
+            if (!await Dialogs.ShowZonePropertiesAsync(vm)) return false;
+        }
+        finally
+        {
+            vm.EndPreview();
+        }
         RefreshZones();
         View.Invalidate();
         return true;

@@ -109,6 +109,15 @@ New Configuration… walks you through it.
 
 - In Map mode a double-click on a room walks there (speedwalking), as `#WALK` does.
 - Edit mode lets you draw and move rooms and exits; Tools › Room Properties… edits the selected room.
+- To lead an exit to a room anywhere on the map, also in another zone: open Room Properties, click Exits, select the exit
+  and press **#** under the list. Type the number of the room. **The way back** is optional: a direction (`up`) or a
+  command (`enter portal`) makes the exit back from there; left empty, the link is one-way, unless that room already has
+  an exit leading here. Undo takes it all back in one step.
+- A zone can have a picture behind it: Zone › Zone Properties… (Edit map must be on), **Picture**, **Browse…**. Choose a
+  PNG, JPG, BMP, GIF or WebP file, then **Repeated as tiles** (for textures such as parchment or stone) or **One picture
+  behind the whole zone** (for a drawn map, which zooms with the rooms). Move the slider until the rooms stand out: the
+  map shows it as you drag, and Cancel leaves the zone as it was. A picture kept in the same folder as the map file is
+  stored by its name only, so the two can be moved together. If the file has gone, the background colour is shown.
 - Several sessions can share one map file; each keeps its own position on it.
 - Tools › Map › Export Map Image… saves the map as a picture.
 
