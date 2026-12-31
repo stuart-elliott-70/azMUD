@@ -118,6 +118,7 @@ New Configuration… walks you through it.
   behind the whole zone** (for a drawn map, which zooms with the rooms). Move the slider until the rooms stand out: the
   map shows it as you drag, and Cancel leaves the zone as it was. A picture kept in the same folder as the map file is
   stored by its name only, so the two can be moved together. If the file has gone, the background colour is shown.
+  Ready-made tiles are in the source's `extras/zone-backgrounds` folder.
 - Several sessions can share one map file; each keeps its own position on it.
 - Tools › Map › Export Map Image… saves the map as a picture.
 

@@ -37,7 +37,7 @@ This is a fork of [peter-dolkens/azMUD](https://github.com/peter-dolkens/azMUD).
   - `#REREAD [command]` takes over the text of the room you walk into, with Edit map off too, for places whose scenery
     changes. Every text seen is kept next to the map, and `#FINDROOM` compares with all of them.
   - A picture behind a zone, in Zone Properties: tiled or as one picture, with a slider for its strength and a live
-    preview.
+    preview. There are 39 ready-made tiles in [extras/zone-backgrounds](extras/zone-backgrounds/README.md).
   - The # button in Room Properties › Exits sets an exit's destination by room number, in any zone, with a way back if
     wanted.
 - **Countdown timers**: a Timers window with an editor, a toolbar button, `#COUNTDOWN` and `%countdown`. A timer runs for
