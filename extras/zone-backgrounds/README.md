@@ -1,6 +1,6 @@
 # Zone backgrounds
 
-39 seamless tiles of 256x256 pixels, to put behind the zones of a map. Everyone is free to use them.
+40 seamless tiles of 256x256 pixels, to put behind the zones of a map. Everyone is free to use them.
 
 ![All the tiles, with their names](preview.jpg)
 
